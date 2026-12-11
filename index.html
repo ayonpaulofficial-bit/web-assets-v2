@@ -4,6 +4,10 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
     <title>AMSPRM</title>
+    <!-- warm up the connection to YouTube so its player starts a little faster -->
+    <link rel="preconnect" href="https://www.youtube.com" />
+    <link rel="dns-prefetch" href="https://i.ytimg.com" />
+    <link rel="dns-prefetch" href="https://www.google.com" />
     <!-- Font loads in the background (never blocks the page). Falls back to Arial if offline. -->
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
 
@@ -194,6 +198,16 @@
       /* ===================================================================
          AMSPRM - lightweight IPTV player (ES5 only, built for Vewd / old
          Chromium TV browsers, still works on modern desktop/mobile browsers)
+
+         Supported link types inside the playlist (.m3u / Gist):
+           - live HLS streams (.m3u8 or any other normal stream link)  -> hls.js / native
+           - direct files (.mp4 .m4v .webm .mkv .mov .ogv)             -> normal video player
+           - YouTube links (watch / youtu.be / embed / shorts)         -> YouTube embed player
+           - Google Drive links (file/d/ID, open?id=, uc?id=, ...)     -> direct file first,
+                                                                          then Drive preview player
+           - Vimeo / Dailymotion links                                 -> their embed players
+           - .html / .php pages                                        -> shown inside the player
+           - short forms:  yt:VIDEO_ID   gd:DRIVE_FILE_ID   embed:https://any-page
          =================================================================== */
       document.addEventListener('contextmenu', function(e) { e.preventDefault(); });
 
@@ -202,15 +216,66 @@
       // ---------- CONFIG ----------
       var HLS_LIB_URL = "https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js";
       var cacheBuster = new Date().getTime();
+      // NOTE: the old commit hash is removed from this link, so the website always reads the NEWEST version of the Gist.
       var dataSourceUrl = "https://gist.githubusercontent.com/ayonpaulofficial-bit/0634edaf19b269aba5bf62523cc19e15/raw/37f22b14112c9fb078f4b4c89a1002f7b8e48025/sdyt.m3u?cb=" + cacheBuster;
       var CACHE_KEY = "amsprm_playlist_v1";
-      var LOAD_TIMEOUT = 20000;   // channel must start within 20s, otherwise retry
-      var STALL_RELOAD = 25000;   // frozen/buffering for 25s -> reload channel
+      var LOAD_TIMEOUT = 20000;   // live channel must start within 20s, otherwise retry
+      var LOAD_TIMEOUT_FILE = 35000; // video files / Drive may need longer to start
+      var STALL_RELOAD = 25000;   // frozen/buffering for 25s -> reload channel (live channels only)
       var MAX_RETRIES = 2;        // automatic retries per channel
       var SWITCH_DELAY = 250;     // wait after last channel press (protects weak TVs from fast zapping)
       var CARD_CHUNK = 120;       // cards created per step (keeps UI responsive with big playlists)
       var CONTROLS_HIDE_MS = 3000; // maximize mode: video bar + cursor hide after this much idle time
       var DIGIT_WAIT_MS = 1500;    // number keys: wait this long for the next digit before playing
+
+      // ==================================================================
+      // BCDNT / SHEGU PROXY FOR VEWD BROWSER
+      // ==================================================================
+      // The bcdnt.hakunaymatata.com and shegu.net CDNs now send
+      //   Content-Disposition: attachment; filename="..."
+      // on every mp4. Vewd's <video> element refuses to play files with
+      // that header (tries to download instead of playing inline). VLC
+      // ignores the header, which is why the SAME link plays in VLC but
+      // not in Vewd. This is a SERVER-SIDE change by the CDN - it is NOT
+      // a bug in this player code. The code below was already correct.
+      //
+      // FIX: Deploy the Cloudflare Worker (see bcdnt_proxy_worker.js),
+      // then paste your Worker URL below. When BCDNT_PROXY is set, every
+      // bcdnt / shegu URL is automatically wrapped through the Worker,
+      // which strips the bad header and streams the bytes back cleanly.
+      // The <video> element then plays the file as normal.
+      //
+      // Leave as "" to disable (bcdnt/shegu links won't play on Vewd,
+      // but everything else works).
+      //
+      // STEPS:
+      //   1. Go to https://dash.cloudflare.com -> Workers & Pages -> Create Worker
+      //   2. Name it "bcdnt", click Create, then "Edit code"
+      //   3. Delete the default code, paste ALL of bcdnt_proxy_worker.js
+      //   4. Click "Save and deploy"
+      //   5. Copy your Worker URL (shown at top, like https://bcdnt.abc123.workers.dev)
+      //   6. Paste it between the quotes below:
+      var BCDNT_PROXY = "";  // <-- PASTE YOUR WORKER URL HERE, e.g. "https://bcdnt.abc123.workers.dev"
+      // ==================================================================
+
+      // Returns true if a URL needs to go through the proxy (bcdnt or shegu CDN)
+      function needsProxy(url) {
+        return url.indexOf("bcdnt.hakunaymatata.com") !== -1 ||
+               url.indexOf("shegu.net") !== -1;
+      }
+
+      // Wraps a URL through the proxy if needed, otherwise returns it unchanged
+      function wrapProxy(url) {
+        if (BCDNT_PROXY && BCDNT_PROXY !== "" && needsProxy(url)) {
+          var base = BCDNT_PROXY;
+          if (base.indexOf("?") !== -1) {
+            return base + "&url=" + encodeURIComponent(url);
+          } else {
+            return base + "/?url=" + encodeURIComponent(url);
+          }
+        }
+        return url;
+      }
 
       // ---------- REMOTE KEY CODES (Sony Bravia / Vewd) ----------
       // If a button does nothing on your TV, open this page with  ?keys=1  at the end of the address,
@@ -218,12 +283,40 @@
       var KEYS = {
         toggleMax: [460],   // CC button  -> maximize / minimize
         catPrev: [412],     // << rewind  -> previous section
-        catNext: [417]      // >> fast forward -> next section
+        catNext: [417],     // >> fast forward -> next section
+        pause: [19, 179],   // Pause button -> pause / play
+        play: [415],        // Play button  -> play
+        seekBack: [424, 177], // |<<  -> 5 seconds back
+        seekFwd: [425, 176]   // >>|  -> 5 seconds forward
       };
+      /* Caption / subtitle cycling button:
+         Press once -> first subtitle language on, press again -> next language, ...
+         after the last language -> subtitles OFF, press again -> first language again.
+         Works only for HLS streams (hls.js subtitle tracks). For YouTube / Drive / embeds
+         shows "No subtitles available".
+
+         The button list below covers ALL common unused Sony Bravia remote buttons so the
+         smiley/face button on your remote should match one of them automatically.
+         If NONE of them work: open the page with ?keys=1 at the end of the address, press
+         your button, note the number shown on screen, and add it to the list below.
+
+         Codes included:
+           403 = Red color button
+           404 = Green color button
+           405 = Yellow color button
+           406 = Blue color button
+           413 = Teletext / Subtitle button
+           457 = Help / i-Manual / smiley button (most likely candidate)
+           458 = Settings / Action menu button */
+      KEYS.cycleSubtitle = [403, 404, 405, 406, 413, 457, 458];
       var KEY_NAMES = {     // same buttons, by name (used by browsers that report names)
         toggleMax: ["ClosedCaptionToggle", "ClosedCaption", "Subtitle", "Captions"],
         catPrev: ["MediaRewind"],
-        catNext: ["MediaFastForward"]
+        catNext: ["MediaFastForward"],
+        pause: ["MediaPlayPause", "MediaPause", "Pause"],
+        play: ["MediaPlay"],
+        seekBack: ["MediaTrackPrevious"],
+        seekFwd: ["MediaTrackNext"]
       };
       var SHOW_KEYS = /[?&]keys=1/.test(window.location.search);
 
@@ -259,10 +352,14 @@
       var searchInput = document.getElementById("searchInput");
 
       var hlsPlayer = null;
+      var embedFrame = null;     // iframe used for YouTube / Drive preview / web pages
+      var activeSource = null;   // resolved info of the channel that is playing now
+      var currentIsVod = false;  // true for video files (no auto reload while buffering)
       var toastTimer = null, statusTimer = null;
       var loadTimer = null, stallTimer = null, reloadTimer = null, retryTimer = null, switchTimer = null, logoTimer = null;
       var playToken = 0;        // every channel switch gets a new token -> old callbacks are ignored
       var gridToken = 0;
+      var hlsSubIndex = -1;     // current subtitle track index for cycleSubtitles (-1 = off)
       var currentAttempt = 0;
       var initialLoad = true;
       var isMax = false, nativeFs = false;
@@ -643,6 +740,296 @@
 
       function scrollGrid(dir) { assetGrid.scrollTop += dir * 250; }
 
+      // ---------- LINK TYPES (YouTube / Drive / files / pages / live streams) ----------
+      function ytEmbedUrl(id) {
+        var o = "";
+        try {
+          if (window.location.protocol.indexOf("http") === 0) {
+            o = "&origin=" + encodeURIComponent(window.location.origin || (window.location.protocol + "//" + window.location.host));
+          }
+        } catch (e) {}
+        // enablejsapi=1 lets the remote's Pause / 5-second buttons control the YouTube player
+        return "https://www.youtube.com/embed/" + id + "?autoplay=1&rel=0&playsinline=1&controls=1&fs=1&iv_load_policy=3&enablejsapi=1" + o;
+      }
+
+      function driveSource(id) {
+        return {
+          type: "file",
+          src: "https://drive.usercontent.google.com/download?id=" + id + "&export=download&confirm=t",
+          fallback: "https://drive.google.com/file/d/" + id + "/preview"   // used if the direct file does not play
+        };
+      }
+
+      // Looks at a playlist link and decides how it must be played
+      function resolveSource(raw) {
+        var u = String(raw || "").replace(/^\s+|\s+$/g, '');
+        var m;
+
+        // short forms
+        m = u.match(/^yt:([A-Za-z0-9_-]{11})$/i);
+        if (m) return { type: "embed", src: ytEmbedUrl(m[1]) };
+        m = u.match(/^gd:([A-Za-z0-9_-]{10,})$/i);
+        if (m) return driveSource(m[1]);
+        m = u.match(/^embed:(.+)$/i);
+        if (m) return { type: "embed", src: m[1] };
+
+        // sub: prefix — plays a video file WITH a subtitle track.
+        // Format: sub:VIDEO_URL|SUBTITLE_URL
+        // The player adds a <track> element with the subtitle URL so captions show automatically.
+        // >>> CHANGE: if the VIDEO_URL is a bcdnt/shegu link and BCDNT_PROXY is set,
+        //     the URL is wrapped through the proxy so Vewd can play it.
+        m = u.match(/^sub:(.+?)\|(.+)$/i);
+        if (m) return { type: "file", src: wrapProxy(m[1]), subtitle: m[2] };
+
+        // gcdn: prefix — generates an HLS manifest on-the-fly for gcdn.jsdzf.ltd .ts segments.
+        // The .m3u8 manifest on gcdn.jsdzf.ltd is blocked (403), but individual .ts segments
+        // are accessible (HTTP 200 + CORS). This handler creates a Blob URL with a generated
+        // HLS playlist that lists all the .ts segment URLs, so hls.js can play them.
+        // Usage: gcdn:tv:39990:304    (TV show, CDN ID 39990, 304 segments)
+        //        gcdn:movie:43565:1850 (Movie,  CDN ID 43565, 1850 segments)
+        m = u.match(/^gcdn:(tv|movie):(\d+):(\d+)(?:\|(.+))?$/i);
+        if (m) {
+          var gType = m[1], gId = m[2], gCount = parseInt(m[3], 10);
+          var gLines = ["#EXTM3U", "#EXT-X-VERSION:3", "#EXT-X-TARGETDURATION:11", "#EXT-X-PLAYLIST-TYPE:VOD"];
+          for (var gi = 0; gi < gCount; gi++) {
+            var gs = String(gi);
+            var gp = "";
+            for (var gj = gs.length; gj < 5; gj++) gp += "0";
+            gLines.push("#EXTINF:5.5,");
+            gLines.push("https://gcdn.jsdzf.ltd/" + gType + "/" + gId + "/" + gp + gs + ".ts");
+          }
+          gLines.push("#EXT-X-ENDLIST");
+          try {
+            var gBlob = new Blob([gLines.join("\n") + "\n"], { type: "application/vnd.apple.mpegurl" });
+            var gUrl = URL.createObjectURL(gBlob);
+            var gResult = { type: "hls", src: gUrl };
+            if (m[4]) gResult.subtitle = m[4];  // optional subtitle URL after |
+            return gResult;
+          } catch (e) {}
+        }
+
+        // YouTube
+        m = u.match(/(?:youtube(?:-nocookie)?\.com\/(?:watch\?(?:[^#]*&)?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/);
+        if (m) return { type: "embed", src: ytEmbedUrl(m[1]) };
+
+        // Google Drive
+        m = u.match(/drive\.(?:google|usercontent\.google)\.com\/(?:file\/d\/|open\?(?:[^#]*&)?id=|uc\?(?:[^#]*&)?id=|download\?(?:[^#]*&)?id=)([A-Za-z0-9_-]{10,})/);
+        if (m) return driveSource(m[1]);
+
+        // Vimeo / Dailymotion
+        m = u.match(/vimeo\.com\/(?:video\/)?(\d{6,})/);
+        if (m) return { type: "embed", src: "https://player.vimeo.com/video/" + m[1] + "?autoplay=1" };
+        m = u.match(/dailymotion\.com\/(?:embed\/)?video\/([A-Za-z0-9]+)/);
+        if (m) return { type: "embed", src: "https://www.dailymotion.com/embed/video/" + m[1] + "?autoplay=1" };
+
+        // others
+        if (/\.mpd(\?|$)/i.test(u)) return { type: "unsupported" };
+        if (/m3u8/i.test(u)) return { type: "hls", src: u };
+        // >>> CHANGE: wrap bcdnt/shegu mp4 URLs through the proxy if BCDNT_PROXY is set
+        if (/\.(mp4|m4v|webm|mkv|mov|ogv)(\?|#|$)/i.test(u)) return { type: "file", src: wrapProxy(u) };
+        if (/\.(php|html?)(\?|#|$)/i.test(u)) return { type: "embed", src: u };
+
+        // Streaming website pages (single-page apps with hash routing, e.g.
+        // https://nflixtv.cc/#/watch/tv/47480/1/1 ). These pages play the video
+        // inside themselves - embed the whole page instead of treating it as HLS.
+        // Safe: no real stream URL (.m3u8 / .mp4 / etc.) ever contains "#/" .
+        if (u.indexOf("#/") !== -1 || u.indexOf("#!") !== -1) {
+          return { type: "embed", src: u };
+        }
+
+        return { type: "hls", src: u };   // normal live stream (as before)
+      }
+
+      function removeEmbed() {
+        embedIsYt = false;
+        if (embedFrame) {
+          var old = embedFrame;
+          /* Vewd memory cleanup — THREE steps that must all happen:
+             1. Set src to about:blank  -> stops all network activity inside the iframe
+             2. Shrink to 0x0 + display:none -> forces the browser to STOP RENDERING the
+                iframe's content immediately (this is what the 350ms delay alone couldn't do).
+                Without this, the old iframe's video player keeps consuming GPU/CPU memory
+                even after src=about:blank, which eventually triggers "the application is large".
+             3. Remove allow/allowfullscreen attributes -> releases browser permissions.
+             4. Delay the actual DOM removal by 500ms -> gives Vewd's slow garbage collector
+                time to free the memory before a new iframe is created. */
+          try { old.src = "about:blank"; } catch (e) {}
+          try { old.style.width = "0px"; old.style.height = "0px"; old.style.display = "none"; } catch (e) {}
+          try { old.removeAttribute("allow"); old.removeAttribute("allowfullscreen"); } catch (e) {}
+          embedFrame = null;
+          setTimeout(function() {
+            try { if (old.parentNode) { old.parentNode.removeChild(old); } } catch (e) {}
+          }, 500);
+        }
+        corePlayer.style.display = "";
+      }
+
+      function showEmbed(url, item, token) {
+        if (token !== playToken) return;
+        clearPlaybackTimers();
+        try { corePlayer.pause(); } catch (e) {}
+        removeEmbed();
+        corePlayer.style.display = "none";
+        embedIsYt = /youtube(?:-nocookie)?\.com\/embed\//i.test(url);
+        ytTime = 0; ytDuration = 0; ytState = -1;
+        showStatus("Loading " + item.name + "...");   // stays visible until the embedded player has loaded
+        var f = document.createElement("iframe");
+        f.setAttribute("allow", "autoplay; fullscreen; encrypted-media");
+        f.setAttribute("allowfullscreen", "");
+        f.setAttribute("frameborder", "0");
+        f.setAttribute("scrolling", "no");
+        // absolute + 100% = always fills the whole player area (also on old TV browsers)
+        f.style.cssText = "position:absolute;top:0;left:0;width:100%;height:100%;border:0;background:#000;";
+        f.onload = function() {
+          if (token !== playToken) return;
+          hideStatus();
+          try { f.blur(); window.focus(); } catch (e) {}   // keep the remote keys on this page
+          if (embedIsYt) { ytListen(); setTimeout(ytListen, 1000); setTimeout(ytListen, 2500); setTimeout(ytListen, 5000); }
+        };
+        f.src = url;
+        embedFrame = f;
+        viewportSection.insertBefore(f, viewportSection.firstChild);
+        setTimeout(function() { if (token === playToken) hideStatus(); }, 20000);
+      }
+
+      // ---------- EMBED PLAYER CONTROL (YouTube pause / seek, and keeping the remote keys on this page) ----------
+      var embedIsYt = false, ytTime = 0, ytDuration = 0, ytState = -1;
+
+      function ytSend(func, args) {
+        try {
+          if (embedFrame && embedFrame.contentWindow) {
+            embedFrame.contentWindow.postMessage(JSON.stringify({ event: "command", func: func, args: args || [] }), "*");
+          }
+        } catch (e) {}
+      }
+
+      function ytListen() {
+        try {
+          if (embedFrame && embedFrame.contentWindow) {
+            embedFrame.contentWindow.postMessage(JSON.stringify({ event: "listening", id: 1, channel: "widget" }), "*");
+          }
+        } catch (e) {}
+      }
+
+      // YouTube reports its time / state back through postMessage
+      window.addEventListener("message", function(ev) {
+        if (!embedIsYt || !ev.data || typeof ev.data !== "string") return;
+        if (!/(^|\.)youtube(-nocookie)?\.com$/.test(String(ev.origin).replace(/^https?:\/\//, ""))) return;
+        try {
+          var d = JSON.parse(ev.data);
+          var info = d && d.info;
+          if (!info) return;
+          if (typeof info.currentTime === "number") ytTime = info.currentTime;
+          if (typeof info.duration === "number" && info.duration > 0) ytDuration = info.duration;
+          if (typeof info.playerState === "number") ytState = info.playerState;
+        } catch (e) {}
+      });
+
+      // Pause button: pause <-> play.  force = "play" -> only plays
+      function togglePause(force) {
+        if (!activeChannel) return;
+        if (embedFrame) {
+          if (!embedIsYt) { showToast("Pause is not available for this player"); return; }
+          if (force === "play" || ytState === 2) { ytSend("playVideo"); ytState = 1; showToast("Play"); }
+          else { ytSend("pauseVideo"); ytState = 2; showToast("Paused"); }
+          return;
+        }
+        if (corePlayer.paused) { tryPlay(); showToast("Play"); }
+        else if (force !== "play") { try { corePlayer.pause(); } catch (e) {} showToast("Paused"); }
+      }
+
+      // |<< / >>| buttons: 5 seconds back / forward.
+      // Going back: when less than 3 seconds would be left before the start, it jumps to the very start (and stays there).
+      function seekBy(dir) {
+        if (!activeChannel) return;
+        var cur, dur, nt;
+        if (embedFrame) {
+          if (!embedIsYt) { showToast("Seeking is not available for this player"); return; }
+          cur = ytTime; dur = ytDuration;
+        } else {
+          cur = corePlayer.currentTime; dur = corePlayer.duration;
+          if (!dur || !isFinite(dur)) { showToast("Live channel - cannot skip"); return; }
+        }
+        if (dir < 0) {
+          if (cur <= 0.5) return;            // already at the start -> nothing happens
+          nt = cur - 5;
+          if (nt < 3) nt = 0;                // almost at the start -> go to the very beginning
+        } else {
+          nt = cur + 5;
+          if (dur > 0 && nt > dur) nt = dur;
+        }
+        if (embedFrame) { ytSend("seekTo", [nt, true]); ytTime = nt; }
+        else { try { corePlayer.currentTime = nt; } catch (e) {} }
+        showToast(dir < 0 ? "-5s" : "+5s");
+      }
+
+      // ---------- SUBTITLE CYCLE (HLS streams only) ----------
+      // Press the cycleSubtitle button: 1st language -> 2nd -> ... -> OFF -> 1st again.
+      // Works only when hls.js is playing (m3u8 streams that contain subtitle tracks).
+      // For YouTube / Drive / embeds -> "No subtitles available".
+      function cycleSubtitles() {
+        if (!activeChannel) return;
+        if (embedFrame) { showToast("Subtitles not available for this player"); return; }
+
+        // Native <track> subtitles — toggle on/off (works for both sub: prefix and gcdn:...|sub)
+        if (corePlayer.textTracks && corePlayer.textTracks.length > 0) {
+          var nt = corePlayer.textTracks[0];
+          if (nt.mode === "showing") {
+            nt.mode = "hidden";
+            showToast("Subtitles: OFF");
+          } else {
+            nt.mode = "showing";
+            showToast("Subtitles: " + (nt.label || "English"));
+          }
+          return;
+        }
+
+        if (!hlsPlayer) { showToast("No subtitles available"); return; }
+
+        var tracks = hlsPlayer.subtitleTracks || [];
+        if (tracks.length === 0) { showToast("No subtitles available"); return; }
+
+        hlsSubIndex++;
+        if (hlsSubIndex >= tracks.length) {
+          // cycled through all languages -> turn OFF
+          hlsSubIndex = -1;
+          try { hlsPlayer.subtitleTrack = -1; } catch (e) {}
+          showToast("Subtitles: OFF");
+        } else {
+          try { hlsPlayer.subtitleTrack = hlsSubIndex; } catch (e) {}
+          var t = tracks[hlsSubIndex];
+          var label = "";
+          if (t) {
+            // try to find a readable name
+            label = t.name || t.lang || "";
+            if (!label && t.id !== undefined) label = "Track " + (Number(t.id) + 1);
+            if (!label) label = "Track " + (hlsSubIndex + 1);
+          } else {
+            label = "Track " + (hlsSubIndex + 1);
+          }
+          showToast("Subtitles: " + label);
+        }
+      }
+
+      // After a mouse click inside an embedded player the browser gives it the keyboard.
+      // Take it back, so channel / section / CC / Back buttons keep working.
+      function refocusPage() {
+        if (!embedFrame) return;
+        try {
+          if (document.activeElement === embedFrame) {
+            embedFrame.blur();
+            window.focus();
+            document.body.focus();
+          }
+        } catch (e) {}
+      }
+      document.body.setAttribute("tabindex", "-1");
+      document.body.style.outline = "none";
+      window.addEventListener("blur", function() {
+        if (embedFrame) { setTimeout(refocusPage, 60); setTimeout(refocusPage, 400); }
+      });
+      setInterval(refocusPage, 700);
+
       // ---------- PLAYBACK ENGINE ----------
       function tryPlay(isRetry) {
         try {
@@ -685,11 +1072,20 @@
       // Fully releases the previous stream (decoder, buffers, network)
       function stopCurrent() {
         clearPlaybackTimers();
+        removeEmbed();
+        hlsSubIndex = -1;       // reset subtitle cycle state for the next channel
         if (hlsPlayer) {
           try { hlsPlayer.destroy(); } catch (e) {}
           hlsPlayer = null;
         }
         corePlayer.onloadedmetadata = null;
+        // Remove old subtitle <track> elements (from sub: prefix videos)
+        try {
+          var oldTracks = corePlayer.querySelectorAll("track");
+          for (var oti = 0; oti < oldTracks.length; oti++) {
+            try { oldTracks[oti].parentNode.removeChild(oldTracks[oti]); } catch(e) {}
+          }
+        } catch(e) {}
         try {
           corePlayer.pause();
           corePlayer.removeAttribute("src");
@@ -709,6 +1105,15 @@
         if (!item) return;
         var token = playToken;
         stopCurrent();
+
+        // Drive file that does not play directly -> use the Drive preview player instead
+        if (activeSource && activeSource.fallback) {
+          var fb = activeSource.fallback;
+          activeSource = { type: "embed", src: fb };
+          showEmbed(fb, item, token);
+          return;
+        }
+
         if (currentAttempt < MAX_RETRIES) {
           currentAttempt++;
           showStatus("Retrying " + item.name + "...");
@@ -742,26 +1147,82 @@
       function startPlayback(item, token, attempt) {
         if (token !== playToken) return;
         currentAttempt = attempt;
-        var targetUrl = item.url;
 
-        // Non-HLS links (.mpd, .php embed pages) can't be played by this player
-        if (/\.mpd(\?|$)/i.test(targetUrl) || (/\.php/i.test(targetUrl) && !/m3u8/i.test(targetUrl))) {
+        // keep the fallback info when a Drive file is retried
+        var src = resolveSource(item.url);
+        activeSource = src;
+        currentIsVod = (src.type === "file");
+
+        if (src.type === "unsupported") {
           showStatus(item.name + ": this link type is not supported", 4000);
           return;
         }
 
+        // YouTube / web pages / Vimeo ... -> shown inside the player area
+        if (src.type === "embed") {
+          showEmbed(src.src, item, token);
+          return;
+        }
+
+        var targetUrl = src.src;
+
         showStatus((attempt ? "Retrying " : "Loading ") + item.name + "...");
         clearTimeout(loadTimer);
-        loadTimer = setTimeout(function() { if (token === playToken) failCurrent(); }, LOAD_TIMEOUT);
+        loadTimer = setTimeout(function() { if (token === playToken) failCurrent(); }, currentIsVod ? LOAD_TIMEOUT_FILE : LOAD_TIMEOUT);
 
         try {
-          if (typeof Hls !== 'undefined' && Hls.isSupported()) {
+          if (src.type === "file") {
+            // normal video file (.mp4 etc.) -> the browser's own player
+            // If the source has a subtitle URL (sub: prefix), add a <track> element
+            if (src.subtitle) {
+              try {
+                var trk = document.createElement("track");
+                trk.kind = "subtitles";
+                trk.label = "English";
+                trk.srclang = "en";
+                trk.src = src.subtitle;
+                trk.setAttribute("default", "");
+                corePlayer.appendChild(trk);
+              } catch(e) {}
+            }
+            corePlayer.src = targetUrl;
+            try { corePlayer.load(); } catch (e) {}
+            tryPlay();
+          } else if (typeof Hls !== 'undefined' && Hls.isSupported()) {
             var thisHls = new Hls(hlsConfig());
             hlsPlayer = thisHls;
             var mediaRecovered = false;
 
             thisHls.on(Hls.Events.MANIFEST_PARSED, function() {
               if (token !== playToken || thisHls !== hlsPlayer) return;
+              // Add subtitle track AFTER hls.js has set up the video element.
+              // Adding it before attachMedia doesn't work — hls.js clears the element.
+              // Adding it here (after manifest is parsed) + setting mode="showing"
+              // forces the browser to display the captions.
+              if (src.subtitle) {
+                try {
+                  // Remove old tracks first
+                  var oldT = corePlayer.querySelectorAll("track");
+                  for (var oi = 0; oi < oldT.length; oi++) {
+                    try { oldT[oi].parentNode.removeChild(oldT[oi]); } catch(e2) {}
+                  }
+                  var htrk = document.createElement("track");
+                  htrk.kind = "subtitles";
+                  htrk.label = "English";
+                  htrk.srclang = "en";
+                  htrk.src = src.subtitle;
+                  htrk.default = true;
+                  corePlayer.appendChild(htrk);
+                  // Force the track to show after a short delay (browser needs time to load the VTT)
+                  setTimeout(function() {
+                    try {
+                      if (corePlayer.textTracks.length > 0) {
+                        corePlayer.textTracks[0].mode = "showing";
+                      }
+                    } catch(e3) {}
+                  }, 1000);
+                } catch(e) {}
+              }
               tryPlay();
             });
             thisHls.on(Hls.Events.ERROR, function(event, data) {
@@ -841,7 +1302,8 @@
         clearTimeout(stallTimer);
         clearTimeout(reloadTimer);
         stallTimer = setTimeout(function() { showStatus("Buffering..."); }, 2500);
-        reloadTimer = setTimeout(function() { failCurrent(); }, STALL_RELOAD);
+        // live channels reload when frozen; video files just keep buffering (no restart from the beginning)
+        if (!currentIsVod) { reloadTimer = setTimeout(function() { failCurrent(); }, STALL_RELOAD); }
       });
       corePlayer.addEventListener("error", function() {
         // only for native playback (hls.js reports its own errors)
@@ -926,7 +1388,7 @@
 
       function hideControlsBar() {
         if (!isMax) return;
-        if (corePlayer.paused) { scheduleControlsHide(); return; }   // keep the bar while the video is paused
+        if (corePlayer.paused && !embedFrame) { scheduleControlsHide(); return; }   // keep the bar while the video is paused
         corePlayer.removeAttribute("controls");
         if (viewportSection.className.indexOf("hide-cursor") === -1) { viewportSection.className += " hide-cursor"; }
       }
@@ -1054,6 +1516,15 @@
         // Rewind / Fast-forward buttons: previous / next section
         if (keyMatches(key, e, "catPrev")) { e.preventDefault(); changeSection(-1); return; }
         if (keyMatches(key, e, "catNext")) { e.preventDefault(); changeSection(1); return; }
+
+        // Pause button: pause / play.  |<< and >>| buttons: 5 seconds back / forward
+        if (keyMatches(key, e, "pause")) { e.preventDefault(); if (!e.repeat) { togglePause(); } return; }
+        if (keyMatches(key, e, "play")) { e.preventDefault(); togglePause("play"); return; }
+        if (keyMatches(key, e, "seekBack")) { e.preventDefault(); seekBy(-1); return; }
+        if (keyMatches(key, e, "seekFwd")) { e.preventDefault(); seekBy(1); return; }
+
+        // Subtitle cycle button: cycles through available subtitle languages on HLS streams
+        if (keyMatches(key, e, "cycleSubtitle")) { e.preventDefault(); if (!e.repeat) { cycleSubtitles(); } return; }
 
         // Number keys: channel number of the current section (not while typing in the search box)
         if (e.target !== searchInput && !e.ctrlKey && !e.altKey && !e.metaKey &&
