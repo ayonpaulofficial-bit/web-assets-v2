@@ -84,6 +84,38 @@
       .item-card.active-item span { color: #000000 !important; font-weight: 600 !important; }
       .item-card.active-item img { -webkit-filter: brightness(0); filter: brightness(0); }
 
+      /* --- NEW: HORIZONTAL MOVIE CARDS (poster left 1/3, name right 2/3, duration badge) ---
+         TWO cards per row now (before it was three). To get ONE long card per row
+         instead, set  MOVIE_COLUMNS = 1  in the code below (search for MOVIE_COLUMNS). */
+      .item-card.h-card { flex-direction: row; align-items: stretch; justify-content: flex-start; height: 150px; padding: 8px; width: calc(50% - 12px); }
+      .asset-grid.hcols-1 .item-card.h-card { width: calc(100% - 12px); }
+
+      /* --- NEW: SERIES SUB-SECTION CARD - ONE long full-width card per series
+         (like a YouTube playlist row): big picture on the left, series name +
+         "N Videos - Playlist" on the right, > arrow at the far right.
+         flex-direction: row is what puts the picture BESIDE the text (the base
+         .item-card is column, which stacked the picture on top of the text). --- */
+      .item-card.s-card { flex-direction: row; align-items: stretch; justify-content: flex-start; width: calc(100% - 12px); height: 180px; padding: 10px; }
+      .item-card.s-card .h-thumb { width: 30%; min-width: 30%; height: auto; align-self: stretch; }
+      .item-card.s-card .h-name { font-size: 21px; font-weight: 600; color: #eeeeee; }
+      .item-card.s-card .h-sub { font-size: 14px; margin-top: 10px; color: #888888; }
+      .item-card.s-card .h-go { font-size: 30px; color: #888888; margin: 0 10px 0 6px; }
+      .h-thumb { width: 33%; min-width: 33%; height: 100%; position: relative; background: #161616; border: 1px solid #222; border-radius: 6px; overflow: hidden; flex-shrink: 0; }
+      .item-card .h-thumb img { max-width: none; max-height: none; width: 100%; height: 100%; object-fit: cover; margin-bottom: 0; display: block; }
+      .h-info { flex: 1; min-width: 0; padding: 4px 0 4px 12px; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; overflow: hidden; }
+      .item-card .h-name { font-size: 16px; font-weight: 400; text-align: left; color: #ccc; white-space: normal; width: 100%; display: block; line-height: 1.25; max-height: 75px; overflow: hidden; }
+      .item-card .h-sub { font-size: 12px; color: #777; margin-top: 8px; width: 100%; }
+      .dur-badge { position: absolute; right: 4px; bottom: 4px; background: rgba(0,0,0,0.85); border: 1px solid #333; color: #ffffff; font-size: 12px; padding: 1px 6px; border-radius: 4px; line-height: 1.4; }
+      .item-card .h-go { width: auto; display: block; color: #666; font-size: 22px; flex-shrink: 0; align-self: center; margin: 0 4px 0 2px; }
+      .item-card.active-item .h-sub, .item-card.active-item .h-go { color: #333 !important; }
+
+      /* --- NEW: SERIES HEADER (back button + series name, shown while inside one series) --- */
+      .series-header { display: flex; align-items: center; padding: 0 20px 12px 20px; background: #0a0a0a; flex-shrink: 0; }
+      .back-pill { background: #141414; border: 1px solid #333; color: #ccc; padding: 12px 22px; border-radius: 25px; font-size: 14px; cursor: pointer; outline: none; display: flex; align-items: center; flex-shrink: 0; }
+      .back-pill .ic { margin-right: 10px; font-size: 15px; color: #aaa; }
+      .back-pill:hover, .back-pill:focus { background: #252525; color: #fff; }
+      .series-title { margin-left: auto; font-size: 15px; font-weight: 600; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-left: 15px; }
+
       /* --- TV REMOTE FOCUS CLASSES --- */
       .cat-btn.focused-cat { background: #333; color: #fff; border-color: #fff; }
       .item-card.focused-item { border-color: #ffffff !important; background: #1f1f1f; }
@@ -102,6 +134,12 @@
         .category-container { padding: 10px 15px; }
         .asset-grid { padding: 0 10px 30px 10px !important; overflow-y: visible; height: auto; }
         .item-card { width: calc(50% - 10px) !important; height: 120px; margin: 0 5px 10px 5px; }
+        .item-card.h-card { height: 110px !important; }
+        .item-card.s-card { width: calc(100% - 10px) !important; height: 96px !important; }
+        .item-card.s-card .h-name { font-size: 15px; }
+        .item-card.s-card .h-go { font-size: 22px; }
+        .series-header { padding: 0 15px 10px 15px; }
+        .series-title { font-size: 13px; }
       }
     </style>
   </head>
@@ -190,6 +228,12 @@
           <button class="cat-arrow-btn" onclick="shiftCategory(1)"><span class="ic" data-icon="right"></span></button>
         </div>
 
+        <!-- NEW: shown only while you are INSIDE one series (back button + series name) -->
+        <div class="series-header" id="seriesHeader" style="display:none;">
+          <button class="back-pill" id="seriesBackBtn"><span class="ic" data-icon="left"></span><span id="seriesBackLabel">ALL SERIES</span></button>
+          <div class="series-title" id="seriesTitle"></div>
+        </div>
+
         <div class="asset-grid" id="assetGrid"></div>
       </div>
     </div>
@@ -202,7 +246,7 @@
          Supported link types inside the playlist (.m3u / Gist):
            - live HLS streams (.m3u8 or any other normal stream link)  -> hls.js / native
            - direct files (.mp4 .m4v .webm .mkv .mov .ogv)             -> normal video player
-           - YouTube links (watch / youtu.be / embed / shorts)         -> YouTube embed player
+           - YouTube links (watch / youtu.be / shorts / embed)         -> YouTube embed player
            - Google Drive links (file/d/ID, open?id=, uc?id=, ...)     -> direct file first,
                                                                           then Drive preview player
            - Vimeo / Dailymotion links                                 -> their embed players
@@ -217,7 +261,7 @@
       var HLS_LIB_URL = "https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js";
       var cacheBuster = new Date().getTime();
       // NOTE: the old commit hash is removed from this link, so the website always reads the NEWEST version of the Gist.
-      var dataSourceUrl = "https://gist.githubusercontent.com/ayonpaulofficial-bit/0634edaf19b269aba5bf62523cc19e15/raw/25e7e134a26a252dab6951dc1342e76633083f84/sdyt.m3u?cb=" + cacheBuster;
+      var dataSourceUrl = "https://gist.githubusercontent.com/ayonpaulofficial-bit/0634edaf19b269aba5bf62523cc19e15/raw/14adc0f5cc0f226e59ddbe95be95ec824c8f2e43/sdyt.m3u?cb=" + cacheBuster;
       var CACHE_KEY = "amsprm_playlist_v1";
       var LOAD_TIMEOUT = 20000;   // live channel must start within 20s, otherwise retry
       var LOAD_TIMEOUT_FILE = 35000; // video files / Drive may need longer to start
@@ -227,55 +271,6 @@
       var CARD_CHUNK = 120;       // cards created per step (keeps UI responsive with big playlists)
       var CONTROLS_HIDE_MS = 3000; // maximize mode: video bar + cursor hide after this much idle time
       var DIGIT_WAIT_MS = 1500;    // number keys: wait this long for the next digit before playing
-
-      // ==================================================================
-      // BCDNT / SHEGU PROXY FOR VEWD BROWSER
-      // ==================================================================
-      // The bcdnt.hakunaymatata.com and shegu.net CDNs now send
-      //   Content-Disposition: attachment; filename="..."
-      // on every mp4. Vewd's <video> element refuses to play files with
-      // that header (tries to download instead of playing inline). VLC
-      // ignores the header, which is why the SAME link plays in VLC but
-      // not in Vewd. This is a SERVER-SIDE change by the CDN - it is NOT
-      // a bug in this player code. The code below was already correct.
-      //
-      // FIX: Deploy the Cloudflare Worker (see bcdnt_proxy_worker.js),
-      // then paste your Worker URL below. When BCDNT_PROXY is set, every
-      // bcdnt / shegu URL is automatically wrapped through the Worker,
-      // which strips the bad header and streams the bytes back cleanly.
-      // The <video> element then plays the file as normal.
-      //
-      // Leave as "" to disable (bcdnt/shegu links won't play on Vewd,
-      // but everything else works).
-      //
-      // STEPS:
-      //   1. Go to https://dash.cloudflare.com -> Workers & Pages -> Create Worker
-      //   2. Name it "bcdnt", click Create, then "Edit code"
-      //   3. Delete the default code, paste ALL of bcdnt_proxy_worker.js
-      //   4. Click "Save and deploy"
-      //   5. Copy your Worker URL (shown at top, like https://bcdnt.abc123.workers.dev)
-      //   6. Paste it between the quotes below:
-      var BCDNT_PROXY = "";  // <-- PASTE YOUR WORKER URL HERE, e.g. "https://bcdnt.abc123.workers.dev"
-      // ==================================================================
-
-      // Returns true if a URL needs to go through the proxy (bcdnt or shegu CDN)
-      function needsProxy(url) {
-        return url.indexOf("bcdnt.hakunaymatata.com") !== -1 ||
-               url.indexOf("shegu.net") !== -1;
-      }
-
-      // Wraps a URL through the proxy if needed, otherwise returns it unchanged
-      function wrapProxy(url) {
-        if (BCDNT_PROXY && BCDNT_PROXY !== "" && needsProxy(url)) {
-          var base = BCDNT_PROXY;
-          if (base.indexOf("?") !== -1) {
-            return base + "&url=" + encodeURIComponent(url);
-          } else {
-            return base + "/?url=" + encodeURIComponent(url);
-          }
-        }
-        return url;
-      }
 
       // ---------- REMOTE KEY CODES (Sony Bravia / Vewd) ----------
       // If a button does nothing on your TV, open this page with  ?keys=1  at the end of the address,
@@ -309,6 +304,19 @@
            457 = Help / i-Manual / smiley button (most likely candidate)
            458 = Settings / Action menu button */
       KEYS.cycleSubtitle = [403, 404, 405, 406, 413, 457, 458];
+
+      /* SERIES navigation buttons (NEW) - they ONLY work inside the series sections
+         (SERIES / BANGLADESHI SERIES / INDIAN SERIES / KOREAN SERIES):
+           - seriesEnter = the button on the RIGHT of CC (grid / sphere icon)
+               -> opens the series card you are on and shows only that series' videos
+               -> inside a series it does nothing (use OK to play a video)
+           - seriesBack  = the button on the LEFT of CC
+               -> from inside a series: goes back to the series list
+         The numbers cover the most common codes for those two buttons. If a button
+         does nothing on your remote: open this page with  ?keys=1 , press the button,
+         note the number shown on screen, and add it to the right list below. */
+      KEYS.seriesEnter = [457, 458, 462, 402];    // RIGHT of CC -> enter the series
+      KEYS.seriesBack = [413, 456, 461, 10009];   // LEFT of CC / TV BACK -> back to the list
       var KEY_NAMES = {     // same buttons, by name (used by browsers that report names)
         toggleMax: ["ClosedCaptionToggle", "ClosedCaption", "Subtitle", "Captions"],
         catPrev: ["MediaRewind"],
@@ -316,9 +324,71 @@
         pause: ["MediaPlayPause", "MediaPause", "Pause"],
         play: ["MediaPlay"],
         seekBack: ["MediaTrackPrevious"],
-        seekFwd: ["MediaTrackNext"]
+        seekFwd: ["MediaTrackNext"],
+        seriesEnter: ["MediaSelect", "Guide"],
+        seriesBack: ["Back", "BrowserBack"]
       };
       var SHOW_KEYS = /[?&]keys=1/.test(window.location.search);
+
+      // ---------- NEW FEATURE CONFIG ----------
+      // Sections that use the NEW horizontal card: movie poster on the LEFT 1/3,
+      // movie name on the RIGHT 2/3, and a duration badge on the poster.
+      // Add or remove section names here (lowercase). 'All' always keeps the old cards.
+      var HORIZONTAL_CATS = [
+        "films", "sci fi movies", "space movies", "time travel movies", "ai & robot movies",
+        "survival movies", "action movies", "adventure movies", "comedy movies",
+        "mystery & thriller movies", "historical movies", "horror movies",
+        "indian bangla movies", "bangladeshi movies", "malayalam movies", "tamil movies",
+        "telugu movies", "hindi movies", "korean movies", "chinese movies",
+        "japanese movies", "thai movies", "vietnamese movies",
+        "series", "bangladeshi series", "indian series", "korean series"
+      ];
+
+      // Sections that behave like a series list (one card per series, like a playlist).
+      // A section also becomes a series section AUTOMATICALLY when its items have
+      // series="..." in the playlist - so you can add new series sections in the
+      // Gist later without editing this file. ('All' never shows series cards.)
+      var SERIES_CATS = ["series", "bangladeshi series", "indian series", "korean series"];
+
+      // NEW: how many movie cards sit side by side in ONE row inside the movie sections:
+      //   2 = two cards per row (normal now)
+      //   1 = one long card that fills the whole row (use this if the posters still
+      //       look too small with two per row)
+      var MOVIE_COLUMNS = 2;
+
+      // NEW: pictures for the series sub-section cards (the long full-width cards).
+      // The name on the left must be EXACTLY the same as series="..." in the playlist.
+      // If a series is not in this list, the picture of its first episode
+      // (tvg-logo="...") is used instead. Paste your picture links here:
+      var SERIES_PICTURES = {
+        // "A" : "https://example.com/series-a-picture.jpg",
+        // "Wednesday - Season 1" : "https://example.com/wednesday-picture.jpg"
+      };
+
+      /* NEW playlist attributes (put them inside the #EXTINF line, next to tvg-logo):
+
+         series="..."   -> groups episodes into ONE series card inside the series sections.
+                          All episodes with the same series="..." value are one series.
+                          The series card is ONE long full-width card (like a YouTube
+                          playlist row): big picture on the left, series name +
+                          "N Videos - Playlist" on the right, > arrow at the end.
+                          The picture comes from the SERIES_PICTURES list in this code -
+                          if the series is not in that list, the first episode's tvg-logo
+                          is used. OK / click on the card shows ONLY that series' videos.
+
+         duration="..." -> shows a duration badge on the poster, like "1:28:30" or "12:38".
+                          Accepted forms: duration="2:28:30"  duration="88:30"  duration="128" (minutes)
+                          gcdn: links get the duration AUTOMATICALLY (no attribute needed).
+
+         Example (a 7-episode series):
+           #EXTINF:-1 tvg-logo="https://.../wed.jpg" series="Wednesday - Season 1",Wednesday S01 E01
+           https://.../video1.m3u8
+           #EXTINF:-1 tvg-logo="https://.../wed.jpg" series="Wednesday - Season 1",Wednesday S01 E02
+           https://.../video2.m3u8
+
+         Example (a movie with poster + duration badge):
+           #EXTINF:-1 tvg-logo="https://.../interstellar.jpg" duration="2:49:00",Interstellar (2014)
+           gcdn:movie:43565:1850|https://cache.vdrk.site/v1/vtt/movie/157333/English.vtt */
 
       // ---------- ICONS (inline SVG, no external icon font) ----------
       var ICONS = {
@@ -384,6 +454,16 @@
       var currentNavState = 'category'; // 'search', 'category', 'grid'
       var currentGridIndex = 0;
       var currentCatIndex = 0;
+
+      // NEW: series browsing state
+      var currentCatName = 'All';   // name of the section that is open now
+      var currentSeries = null;    // series="..." value that is open now (null = list / normal section)
+      var catIsSeries = false;     // true when the open section shows series cards
+      var gridItems = [];          // what the grid shows: {kind:"item", item} or {kind:"series", ...}
+      var seriesHeader = document.getElementById("seriesHeader");
+      var seriesTitle = document.getElementById("seriesTitle");
+      var seriesBackLabel = document.getElementById("seriesBackLabel");
+      var seriesBackBtn = document.getElementById("seriesBackBtn");
 
 
       // ---------- TOAST + STATUS ----------
@@ -519,6 +599,31 @@
         categoryContainer.scrollLeft += (e.deltaX || e.deltaY);
       });
 
+      // ---------- NEW: DURATION (badge text on the movie posters) ----------
+      function formatDur(sec) {
+        sec = Math.round(sec);
+        if (sec < 0) sec = 0;
+        var h = Math.floor(sec / 3600);
+        var m = Math.floor((sec % 3600) / 60);
+        var s = sec % 60;
+        return h > 0 ? (h + ":" + padZero(m) + ":" + padZero(s)) : (m + ":" + padZero(s));
+      }
+
+      // duration="..." playlist attribute -> readable badge text ("1:28:30", "88:30", minutes)
+      function parseDurationText(txt) {
+        var s = String(txt || "").replace(/^\s+|\s+$/g, '').toLowerCase().replace(/\s*min(ute)?s?$/, '');
+        if (!s) return "";
+        var p = s.split(":");
+        var i;
+        for (i = 0; i < p.length; i++) { if (!/^\d+$/.test(p[i])) return ""; }
+        var h = 0, m = 0, sec = 0;
+        if (p.length === 3) { h = +p[0]; m = +p[1]; sec = +p[2]; }
+        else if (p.length === 2) { m = +p[0]; sec = +p[1]; }
+        else if (p.length === 1) { m = +p[0]; }
+        else { return ""; }
+        return formatDur(h * 3600 + m * 60 + sec);
+      }
+
       // ---------- PLAYLIST LOADING (retry + offline cache) ----------
       function parsePlaylist(text) {
         var items = [];
@@ -537,9 +642,19 @@
             if (logoMatch) logo = logoMatch[1];
             var groupMatch = line.match(/group-title="(.*?)"/);
             if (groupMatch && groupMatch[1]) group = groupMatch[1];
-            currentItem = { name: name, logo: logo, category: group };
+            // NEW: series="..." groups episodes into one series card, duration="..." shows the badge
+            var seriesMatch = line.match(/series="(.*?)"/);
+            var durMatch = line.match(/duration="(.*?)"/);
+            currentItem = { name: name, logo: logo, category: group,
+                            series: seriesMatch ? seriesMatch[1] : "",
+                            durText: durMatch ? parseDurationText(durMatch[1]) : "" };
           } else if (line && line.indexOf("#") !== 0 && currentItem) {
             currentItem.url = line;
+            // NEW: gcdn links get the duration automatically (every segment is 5.5 seconds)
+            if (!currentItem.durText) {
+              var gcdnDur = String(currentItem.url).match(/^gcdn:(?:tv|movie):\d+:(\d+)/i);
+              if (gcdnDur) currentItem.durText = formatDur(parseInt(gcdnDur[1], 10) * 5.5);
+            }
             items.push(currentItem);
             currentItem = null;
           }
@@ -615,6 +730,128 @@
       loadHlsLib(function() { loadPlaylist(0); });
 
       // ---------- CATEGORY / GRID ----------
+
+      // NEW: is this section name one of the series sections?
+      function isNamedSeriesCat(name) {
+        var n = String(name || "").toLowerCase();
+        for (var i = 0; i < SERIES_CATS.length; i++) { if (n === SERIES_CATS[i]) return true; }
+        return false;
+      }
+
+      // NEW: does the open section contain any series="..." items? (auto series section)
+      function hasSeriesItems() {
+        for (var i = 0; i < displayItems.length; i++) {
+          if (displayItems[i].series) return true;
+        }
+        return false;
+      }
+
+      // NEW: should the cards of the open section use the horizontal movie layout?
+      function useHorizontalCards() {
+        if (currentCatName === 'All') return false;
+        var n = currentCatName.toLowerCase();
+        for (var i = 0; i < HORIZONTAL_CATS.length; i++) { if (n === HORIZONTAL_CATS[i]) return true; }
+        return false;
+      }
+
+      // NEW: all episodes of one series, in playlist order (you control the order in the Gist)
+      function episodesOf(seriesName) {
+        var out = [];
+        for (var i = 0; i < displayItems.length; i++) {
+          if (displayItems[i].series === seriesName) out.push(displayItems[i]);
+        }
+        return out;
+      }
+
+      function showSeriesHeader() {
+        if (!seriesHeader) return;
+        if (seriesTitle) { seriesTitle.textContent = currentSeries; }
+        if (seriesBackLabel) { seriesBackLabel.textContent = "ALL " + currentCatName.toUpperCase(); }
+        seriesHeader.style.display = "";   // back to the CSS value (flex row)
+      }
+
+      function hideSeriesHeader() {
+        if (!seriesHeader) return;
+        seriesHeader.style.display = "none";
+      }
+
+      // NEW: open one series (series card click / number key / right-of-CC button)
+      function openSeries(seriesName) {
+        if (!seriesName) return;
+        currentSeries = seriesName;
+        searchInput.value = "";
+        currentGridIndex = 0;
+        currentNavState = 'grid';
+        buildGrid();
+        assetGrid.scrollTop = 0;
+        showSeriesHeader();
+        showToast(seriesName + "  -  " + episodesOf(seriesName).length + " videos");
+        setTimeout(updateFocusUI, 50);
+      }
+
+      // NEW: back from one series to the series list (left-of-CC button / back pill)
+      function closeSeries() {
+        currentSeries = null;
+        searchInput.value = "";
+        currentGridIndex = 0;
+        currentNavState = 'grid';
+        buildGrid();
+        assetGrid.scrollTop = 0;
+        hideSeriesHeader();
+        showToast("All series");
+        setTimeout(updateFocusUI, 50);
+      }
+      if (seriesBackBtn) { seriesBackBtn.onclick = function() { closeSeries(); }; }
+
+      // NEW: the list the grid shows right now
+      //   series list  -> one {kind:"series"} card per series + single videos as normal cards
+      //   inside a series -> only that series' episodes
+      //   everywhere else -> all items of the section (exactly like before)
+      function computeGridItems() {
+        var out = [], i;
+        if (catIsSeries && !currentSeries) {
+          var seen = {};
+          for (i = 0; i < displayItems.length; i++) {
+            var it = displayItems[i];
+            if (it.series) {
+              if (!seen[it.series]) {
+                seen[it.series] = { kind: "series", name: it.series, logo: it.logo || "", episodes: [] };
+                out.push(seen[it.series]);
+              }
+              if (!seen[it.series].logo && it.logo) seen[it.series].logo = it.logo;
+              seen[it.series].episodes.push(it);
+            } else {
+              out.push({ kind: "item", item: it });
+            }
+          }
+          return out;
+        }
+        if (currentSeries) {
+          var eps = episodesOf(currentSeries);
+          for (i = 0; i < eps.length; i++) { out.push({ kind: "item", item: eps[i] }); }
+          return out;
+        }
+        for (i = 0; i < displayItems.length; i++) { out.push({ kind: "item", item: displayItems[i] }); }
+        return out;
+      }
+
+      // NEW: readable name of a grid entry (used in the number-key toasts)
+      function gridName(g) {
+        if (!g) return "";
+        if (g.kind === "series") return g.name;
+        return g.item ? g.item.name : "";
+      }
+
+      // NEW: the right-of-CC button opens the series card you are on
+      //      (D-pad focused card, otherwise the first card)
+      function enterFocusedSeries() {
+        var idx = 0;
+        if (currentNavState === 'grid' && cardEls[currentGridIndex] && currentGridIndex < cardEls.length) { idx = currentGridIndex; }
+        if (!cardEls[idx]) return;
+        ensureVisible(cardEls[idx]);
+        cardEls[idx].click();   // series card -> opens it, single video -> plays it (like before)
+      }
+
       function switchCategory(categoryName, element) {
         var buttons = document.querySelectorAll(".cat-btn");
         for (var i = 0; i < buttons.length; i++) {
@@ -631,6 +868,13 @@
             displayItems.push(masterItems[j]);
           }
         }
+
+        // NEW: series state of the newly opened section
+        currentCatName = categoryName;
+        currentSeries = null;
+        hideSeriesHeader();
+        // 'All' stays a flat list; a section is a series list by name OR if its items have series="..."
+        catIsSeries = (categoryName !== 'All') && (isNamedSeriesCat(categoryName) || hasSeriesItems());
 
         currentGridIndex = 0;
         buildGrid();
@@ -657,25 +901,96 @@
       function filterItems() {
         var query = searchInput.value.toLowerCase();
         for (var i = 0; i < cardEls.length; i++) {
-          var show = displayItems[i].name.toLowerCase().indexOf(query) !== -1;
+          var show = (cardEls[i]._searchText || "").indexOf(query) !== -1;
           var want = show ? "flex" : "none";
           if (cardEls[i].style.display !== want) { cardEls[i].style.display = want; }
         }
         scheduleLogos();
       }
 
-      function makeCard(item) {
+      function makeCard(entry) {
         var card = document.createElement("div");
+
+        if (entry.kind === "series") {
+          // NEW: series card - ONE long full-width card per series (like a YouTube playlist):
+          // big picture left (SERIES_PICTURES in this code, or the first episode's tvg-logo),
+          // series name + "N Videos - Playlist" right, > arrow at the far right.
+          card.className = "item-card s-card";
+          var sThumb = document.createElement("div");
+          sThumb.className = "h-thumb";
+          card.appendChild(sThumb);
+          var sInfo = document.createElement("div");
+          sInfo.className = "h-info";
+          var sName = document.createElement("span");
+          sName.className = "h-name";
+          sName.textContent = entry.name;
+          sInfo.appendChild(sName);
+          var sSub = document.createElement("div");
+          sSub.className = "h-sub";
+          sSub.textContent = entry.episodes.length + (entry.episodes.length === 1 ? " Video" : " Videos") + " \u00B7 Playlist";
+          sInfo.appendChild(sSub);
+          card.appendChild(sInfo);
+          var sGo = document.createElement("span");
+          sGo.className = "h-go";
+          card.appendChild(sGo);
+          setIcon(sGo, "right");
+          // the search box can find a series by its name OR by any episode name
+          var sSearch = entry.name;
+          for (var si = 0; si < entry.episodes.length && si < 40; si++) { sSearch += " " + entry.episodes[si].name; }
+          var sPic = (SERIES_PICTURES && SERIES_PICTURES[entry.name]) ? SERIES_PICTURES[entry.name] : "";
+          card._logo = sPic || entry.logo || "";
+          card._thumbEl = sThumb;
+          card._item = null;
+          card._searchText = sSearch.toLowerCase();
+          card.onclick = (function(nm) { return function() { openSeries(nm); }; })(entry.name);
+          return card;
+        }
+
+        var item = entry.item;
+
+        if (useHorizontalCards()) {
+          // NEW: horizontal movie card - poster left 1/3, name right 2/3, duration badge
+          card.className = "item-card h-card" + ((activeChannel && activeChannel.url === item.url) ? " active-item" : "");
+          var thumb = document.createElement("div");
+          thumb.className = "h-thumb";
+          if (item.durText) {
+            var badge = document.createElement("div");
+            badge.className = "dur-badge";
+            badge.textContent = item.durText;
+            thumb.appendChild(badge);
+          }
+          card.appendChild(thumb);
+          var info = document.createElement("div");
+          info.className = "h-info";
+          var nm = document.createElement("span");
+          nm.className = "h-name";
+          nm.textContent = item.name;
+          info.appendChild(nm);
+          card.appendChild(info);
+          card._logo = item.logo || "";
+          card._thumbEl = thumb;
+          card._item = item;
+          card._searchText = item.name.toLowerCase();
+          card.onclick = (function(it) { return function() { streamSource(it); }; })(item);
+          return card;
+        }
+
+        // old vertical card (live channels, All, cartoons, news ... exactly as before)
         card.className = "item-card" + ((activeChannel && activeChannel.url === item.url) ? " active-item" : "");
         var label = document.createElement("span");
         label.textContent = item.name;
         card.appendChild(label);
         card._logo = item.logo || "";
-        card.onclick = function() { streamSource(item); };
+        card._item = item;
+        card._searchText = item.name.toLowerCase();
+        card.onclick = (function(it) { return function() { streamSource(it); }; })(item);
         return card;
       }
 
       function buildGrid() {
+        gridItems = computeGridItems();   // NEW: grid content is decided here (series list / episodes / normal)
+        // NEW: movie cards per row (2 = normal, 1 = one long card per row) - MOVIE_COLUMNS in the config
+        assetGrid.className = "asset-grid" + (MOVIE_COLUMNS === 1 ? " hcols-1" : "");
         gridToken++;
         var myGrid = gridToken;
         assetGrid.innerHTML = "";
@@ -685,14 +1000,14 @@
         function addChunk() {
           if (myGrid !== gridToken) return; // category changed meanwhile
           var frag = document.createDocumentFragment();
-          var end = Math.min(i + CARD_CHUNK, displayItems.length);
+          var end = Math.min(i + CARD_CHUNK, gridItems.length);
           for (; i < end; i++) {
-            var c = makeCard(displayItems[i]);
+            var c = makeCard(gridItems[i]);
             cardEls.push(c);
             frag.appendChild(c);
           }
           assetGrid.appendChild(frag);
-          if (i < displayItems.length) { setTimeout(addChunk, 30); }
+          if (i < gridItems.length) { setTimeout(addChunk, 30); }
           else { if (searchInput.value) filterItems(); }
           scheduleLogos();
         }
@@ -717,7 +1032,8 @@
           var img = document.createElement("img");
           img.onerror = (function(el) { return function() { if (el.parentNode) el.parentNode.removeChild(el); }; })(img);
           img.src = c._logo;
-          c.insertBefore(img, c.firstChild);
+          if (c._thumbEl) { c._thumbEl.appendChild(img); }   // NEW: horizontal card -> poster goes into the left box
+          else { c.insertBefore(img, c.firstChild); }
           c._logo = null;
         }
       }
@@ -776,10 +1092,8 @@
         // sub: prefix — plays a video file WITH a subtitle track.
         // Format: sub:VIDEO_URL|SUBTITLE_URL
         // The player adds a <track> element with the subtitle URL so captions show automatically.
-        // >>> CHANGE: if the VIDEO_URL is a bcdnt/shegu link and BCDNT_PROXY is set,
-        //     the URL is wrapped through the proxy so Vewd can play it.
         m = u.match(/^sub:(.+?)\|(.+)$/i);
-        if (m) return { type: "file", src: wrapProxy(m[1]), subtitle: m[2] };
+        if (m) return { type: "file", src: m[1], subtitle: m[2] };
 
         // gcdn: prefix — generates an HLS manifest on-the-fly for gcdn.jsdzf.ltd .ts segments.
         // The .m3u8 manifest on gcdn.jsdzf.ltd is blocked (403), but individual .ts segments
@@ -825,8 +1139,7 @@
         // others
         if (/\.mpd(\?|$)/i.test(u)) return { type: "unsupported" };
         if (/m3u8/i.test(u)) return { type: "hls", src: u };
-        // >>> CHANGE: wrap bcdnt/shegu mp4 URLs through the proxy if BCDNT_PROXY is set
-        if (/\.(mp4|m4v|webm|mkv|mov|ogv)(\?|#|$)/i.test(u)) return { type: "file", src: wrapProxy(u) };
+        if (/\.(mp4|m4v|webm|mkv|mov|ogv)(\?|#|$)/i.test(u)) return { type: "file", src: u };
         if (/\.(php|html?)(\?|#|$)/i.test(u)) return { type: "embed", src: u };
 
         // Streaming website pages (single-page apps with hash routing, e.g.
@@ -1252,7 +1565,8 @@
 
       function updateActiveCard(item) {
         for (var j = 0; j < cardEls.length; j++) {
-          var isActive = displayItems[j] && displayItems[j].url === item.url;
+          var ci = cardEls[j]._item;   // NEW: series cards have no item and never highlight
+          var isActive = ci && ci.url === item.url;
           var has = cardEls[j].className.indexOf(" active-item") !== -1;
           if (isActive && !has) { cardEls[j].className += " active-item"; ensureVisible(cardEls[j]); }
           else if (!isActive && has) { cardEls[j].className = cardEls[j].className.replace(" active-item", ""); }
@@ -1282,15 +1596,17 @@
 
       function changeChannel(step, event) {
         if (event) event.stopPropagation();
-        if (!activeChannel || displayItems.length === 0) return;
+        // NEW: inside a series, channel up/down moves only inside that series
+        var list = currentSeries ? episodesOf(currentSeries) : displayItems;
+        if (!activeChannel || list.length === 0) return;
 
         var currentIdx = -1;
-        for (var i = 0; i < displayItems.length; i++) {
-          if (displayItems[i].url === activeChannel.url) { currentIdx = i; break; }
+        for (var i = 0; i < list.length; i++) {
+          if (list[i].url === activeChannel.url) { currentIdx = i; break; }
         }
         if (currentIdx !== -1) {
-          var targetIdx = (currentIdx + step + displayItems.length) % displayItems.length;
-          streamSource(displayItems[targetIdx]);
+          var targetIdx = (currentIdx + step + list.length) % list.length;
+          streamSource(list[targetIdx]);
         }
       }
 
@@ -1450,22 +1766,49 @@
       function commitDigits() {
         var n = parseInt(digitBuffer, 10);
         clearDigits();
-        if (!n || n < 1 || n > displayItems.length) return;
-        streamSource(displayItems[n - 1]);
+        if (!n || n < 1 || n > gridItems.length) return;
+        // NEW: in the series list this OPENS that series, everywhere else it plays like before
+        if (cardEls[n - 1]) { cardEls[n - 1].click(); return; }
+        var g = gridItems[n - 1];
+        if (g.kind === "series") { openSeries(g.name); } else { streamSource(g.item); }
       }
 
       function pressDigit(d) {
-        var total = displayItems.length;
+        var total = gridItems.length;
         if (!total) return;
         if (digitBuffer === "" && d === 0) return;               // channel numbers start from 1
         digitBuffer += String(d);
         if (parseInt(digitBuffer, 10) > total) { digitBuffer = String(d); }   // too big -> start a new number with this digit
         if (digitBuffer === "0") { clearDigits(); return; }
         var n = parseInt(digitBuffer, 10);
-        showToast("Channel " + digitBuffer + "  -  " + displayItems[n - 1].name);
+        showToast((catIsSeries && !currentSeries ? "" : "Channel ") + digitBuffer + "  -  " + gridName(gridItems[n - 1]));
         clearTimeout(digitTimer);
         if (n * 10 > total) { commitDigits(); }                  // no longer number can exist -> play right away
         else { digitTimer = setTimeout(commitDigits, DIGIT_WAIT_MS); }   // otherwise wait for another digit
+      }
+
+      // NEW: row-aware up/down movement - always jumps ONE visual row down/up.
+      // Works with the 2-per-row movie cards AND the full-width series cards,
+      // whatever the layout is (no fixed +3 / -3 anymore).
+      function gridMoveDown() {
+        if (!cardEls.length) return;
+        if (currentGridIndex >= cardEls.length) currentGridIndex = 0;
+        var top = cardEls[currentGridIndex].offsetTop;
+        for (var i = currentGridIndex + 1; i < cardEls.length; i++) {
+          if (cardEls[i].offsetTop > top + 4) { currentGridIndex = i; updateFocusUI(); return; }
+        }
+        if (currentGridIndex < cardEls.length - 1) { currentGridIndex = cardEls.length - 1; updateFocusUI(); }
+      }
+
+      function gridMoveUp() {
+        if (!cardEls.length) return;
+        var idx = currentGridIndex < cardEls.length ? currentGridIndex : cardEls.length - 1;
+        var top = cardEls[idx].offsetTop;
+        for (var i = idx - 1; i >= 0; i--) {
+          if (cardEls[i].offsetTop < top - 4) { currentGridIndex = i; updateFocusUI(); return; }
+        }
+        currentNavState = 'category';   // no row above -> go up to the section buttons
+        updateFocusUI();
       }
 
       // ---------- D-PAD / TV REMOTE FOCUS MANAGER ----------
@@ -1522,6 +1865,19 @@
         if (keyMatches(key, e, "play")) { e.preventDefault(); togglePause("play"); return; }
         if (keyMatches(key, e, "seekBack")) { e.preventDefault(); seekBy(-1); return; }
         if (keyMatches(key, e, "seekFwd")) { e.preventDefault(); seekBy(1); return; }
+
+        // NEW: SERIES navigation - only inside the series sections. There these two
+        // buttons win over the subtitle button above: RIGHT of CC = open the series you
+        // are on, LEFT of CC = back to the series list. The TV BACK button also goes back.
+        if (catIsSeries && keyMatches(key, e, "seriesEnter")) {
+          if (!currentSeries) { e.preventDefault(); if (!e.repeat) { enterFocusedSeries(); } return; }
+          // already inside a series -> keep the old job of the button (subtitle cycling) below
+        }
+        if (currentSeries && keyMatches(key, e, "seriesBack")) {
+          e.preventDefault();
+          if (!e.repeat) { closeSeries(); }
+          return;
+        }
 
         // Subtitle cycle button: cycles through available subtitle languages on HLS streams
         if (keyMatches(key, e, "cycleSubtitle")) { e.preventDefault(); if (!e.repeat) { cycleSubtitles(); } return; }
@@ -1595,26 +1951,14 @@
               updateFocusUI();
             }
           } else if (currentNavState === 'grid') {
-            if (currentGridIndex + 3 < cardEls.length) {
-              currentGridIndex += 3;
-              updateFocusUI();
-            } else if (currentGridIndex < cardEls.length - 1) {
-              currentGridIndex = cardEls.length - 1;
-              updateFocusUI();
-            }
+            gridMoveDown();   // NEW: one visual row down (2-per-row movies / full-width series cards)
           }
         }
         // UP ARROW
         else if (key === 38) {
           e.preventDefault();
           if (currentNavState === 'grid') {
-            if (currentGridIndex - 3 >= 0) {
-              currentGridIndex -= 3;
-              updateFocusUI();
-            } else {
-              currentNavState = 'category';
-              updateFocusUI();
-            }
+            gridMoveUp();   // NEW: one visual row up (goes to the section buttons from the first row)
           } else if (currentNavState === 'category') {
             currentNavState = 'search';
             updateFocusUI();
