@@ -266,7 +266,7 @@
       var HLS_LIB_URL = "https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js";
       var cacheBuster = new Date().getTime();
       // NOTE: the old commit hash is removed from this link, so the website always reads the NEWEST version of the Gist.
-      var dataSourceUrl = "https://gist.githubusercontent.com/ayonpaulofficial-bit/0634edaf19b269aba5bf62523cc19e15/raw/14adc0f5cc0f226e59ddbe95be95ec824c8f2e43/sdyt.m3u?cb=" + cacheBuster;
+      var dataSourceUrl = "https://gist.githubusercontent.com/ayonpaulofficial-bit/0634edaf19b269aba5bf62523cc19e15/raw/eb3f582152ba987cd0396135430a0edd639d2f0c/sdyt.m3u?cb=" + cacheBuster;
       var CACHE_KEY = "amsprm_playlist_v1";
       var LOAD_TIMEOUT = 20000;   // live channel must start within 20s, otherwise retry
       var LOAD_TIMEOUT_FILE = 35000; // video files / Drive may need longer to start
@@ -323,8 +323,8 @@
          (5-second seek). Everywhere else they keep the seek job as before.
          If a button does nothing on your remote: open this page with  ?keys=1 ,
          press the button, note the number shown on screen, and add it to the list. */
-      KEYS.seriesEnter = [425, 176, 457, 458, 462, 402];   // > button -> enter the SELECTED series
-      KEYS.seriesBack = [424, 177, 413, 456, 461, 10009];  // < button / TV BACK -> back to the list
+      KEYS.seriesEnter = [425, 176, 417, 457, 458, 462, 402];   // > button -> enter the SELECTED series (417 = >> code - the round > button beside STOP sends it too)
+      KEYS.seriesBack = [424, 177, 412, 413, 456, 461, 10009];  // < button / TV BACK -> back to the list (412 = << code - the round < button beside STOP sends it too)
       var KEY_NAMES = {     // same buttons, by name (used by browsers that report names)
         toggleMax: ["ClosedCaptionToggle", "ClosedCaption", "Subtitle", "Captions"],
         catPrev: ["MediaRewind"],
@@ -333,8 +333,8 @@
         play: ["MediaPlay"],
         seekBack: ["MediaTrackPrevious"],
         seekFwd: ["MediaTrackNext"],
-        seriesEnter: ["MediaTrackNext", "MediaSelect", "Guide"],
-        seriesBack: ["MediaTrackPrevious", "Back", "BrowserBack"]
+        seriesEnter: ["MediaTrackNext", "MediaFastForward", "MediaSelect", "Guide"],
+        seriesBack: ["MediaTrackPrevious", "MediaRewind", "Back", "BrowserBack"]
       };
       var SHOW_KEYS = /[?&]keys=1/.test(window.location.search);
 
@@ -899,6 +899,19 @@
         if (!cardEls[idx]) return;
         ensureVisible(cardEls[idx]);
         cardEls[idx].click();   // series card -> opens it, single video -> plays it (like before)
+      }
+
+      // NEW: the + / - buttons (channel up/down) inside a series section's LIST move the
+      //      selection ring to the previous / next series card, wrapping around at the
+      //      ends. After moving, open the selected card with the OK button or the
+      //      round > button (right of STOP).
+      function seriesListStep(step) {
+        if (!cardEls.length) return;
+        currentNavState = 'grid';
+        if (currentGridIndex < 0 || currentGridIndex >= cardEls.length) { currentGridIndex = 0; }
+        currentGridIndex = (currentGridIndex + step + cardEls.length) % cardEls.length;
+        updateFocusUI();
+        showToast((currentGridIndex + 1) + "/" + cardEls.length + "  -  " + gridName(gridItems[currentGridIndex]));
       }
 
       function switchCategory(categoryName, element) {
@@ -1922,30 +1935,54 @@
         // OK / ENTER while typing a channel number -> play it now
         if (digitBuffer !== "" && key === 13) { e.preventDefault(); commitDigits(); return; }
 
-        // Channel Up/Down hardware keys
-        if (key === 427 || key === 33 || e.key === 'ChannelUp') { e.preventDefault(); changeChannel(1); return; }
-        else if (key === 428 || key === 34 || e.key === 'ChannelDown') { e.preventDefault(); changeChannel(-1); return; }
+        // Channel Up/Down hardware keys (the + / - buttons)
+        // NEW: in the LIST of the series sections (SERIES / BANGLADESHI SERIES /
+        // INDIAN SERIES / KOREAN SERIES) the + / - buttons move the selection ring to
+        // the previous / next series card (wrapping around at the ends) - exactly like
+        // they change the channel everywhere else. Inside one series they keep
+        // changing the episode like before.
+        if (key === 427 || key === 33 || e.key === 'ChannelUp') {
+          e.preventDefault();
+          if (catIsSeries && !currentSeries) { seriesListStep(1); } else { changeChannel(1); }
+          return;
+        }
+        else if (key === 428 || key === 34 || e.key === 'ChannelDown') {
+          e.preventDefault();
+          if (catIsSeries && !currentSeries) { seriesListStep(-1); } else { changeChannel(-1); }
+          return;
+        }
 
         // CC button: maximize / minimize from any state (no cursor needed)
         if (keyMatches(key, e, "toggleMax")) { e.preventDefault(); if (!e.repeat) { toggleMaximizeMode(); } return; }
 
-        // Rewind / Fast-forward buttons: previous / next section
-        if (keyMatches(key, e, "catPrev")) { e.preventDefault(); changeSection(-1); return; }
-        if (keyMatches(key, e, "catNext")) { e.preventDefault(); changeSection(1); return; }
-
-        // NEW: SERIES navigation - ONLY inside the series sections, and there these two
-        // buttons win over their other job (5-second seek): the > button (right of STOP)
-        // opens the SELECTED series card, the < button (left of STOP) goes back to the
-        // series list. Outside the series sections both keep the seek job as before.
-        if (catIsSeries && keyMatches(key, e, "seriesEnter")) {
-          if (!currentSeries) { e.preventDefault(); if (!e.repeat) { enterFocusedSeries(); } return; }
-          // already inside a series -> the button keeps its seek job below
+        // NEW: SERIES navigation - MUST be checked BEFORE the << / >> section buttons
+        // below, because on the Sony remote the ROUND-ARROW buttons beside the STOP
+        // button send the SAME codes as << (412) and >> (417). Inside the 4 series
+        // sections those two buttons get their series job instead:
+        //   series list      ->  >> (the round > button, right of STOP) opens the SELECTED series card
+        //   inside a series ->  << (the round < button, left of STOP) goes back to the series list,
+        //                       >> keeps its 5-second-forward seek job
+        // Everywhere else (movies, live channels, All ...) << / >> keep their
+        // previous / next section job exactly as before.
+        if (catIsSeries && !currentSeries && keyMatches(key, e, "seriesEnter")) {
+          e.preventDefault();
+          if (!e.repeat) { enterFocusedSeries(); }
+          return;
         }
-        if (currentSeries && keyMatches(key, e, "seriesBack")) {
+        if (catIsSeries && currentSeries && keyMatches(key, e, "seriesBack")) {
           e.preventDefault();
           if (!e.repeat) { closeSeries(); }
           return;
         }
+        if (catIsSeries && currentSeries && keyMatches(key, e, "seriesEnter")) {
+          e.preventDefault();
+          seekBy(1);   // repeat allowed, so holding it skips 5s again and again
+          return;
+        }
+
+        // Rewind / Fast-forward buttons: previous / next section
+        if (keyMatches(key, e, "catPrev")) { e.preventDefault(); changeSection(-1); return; }
+        if (keyMatches(key, e, "catNext")) { e.preventDefault(); changeSection(1); return; }
 
         // Pause button: pause / play.  |<< and >>| buttons: 5 seconds back / forward
         if (keyMatches(key, e, "pause")) { e.preventDefault(); if (!e.repeat) { togglePause(); } return; }
