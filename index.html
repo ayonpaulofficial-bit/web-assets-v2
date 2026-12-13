@@ -271,7 +271,7 @@
       var HLS_LIB_URL = "https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js";
       var cacheBuster = new Date().getTime();
       // NOTE: the old commit hash is removed from this link, so the website always reads the NEWEST version of the Gist.
-      var dataSourceUrl = "https://gist.githubusercontent.com/ayonpaulofficial-bit/0634edaf19b269aba5bf62523cc19e15/raw/eb3f582152ba987cd0396135430a0edd639d2f0c/sdyt.m3u?cb=" + cacheBuster;
+      var dataSourceUrl = "https://gist.githubusercontent.com/ayonpaulofficial-bit/0634edaf19b269aba5bf62523cc19e15/raw/9657680cf18c538f933f8c09c0aaddba9bfe71d6/sdyt.m3u?cb=" + cacheBuster;
       var CACHE_KEY = "amsprm_playlist_v1";
       var LOAD_TIMEOUT = 20000;   // live channel must start within 20s, otherwise retry
       var LOAD_TIMEOUT_FILE = 35000; // video files / Drive may need longer to start
@@ -315,23 +315,26 @@
            458 = Settings / Action menu button */
       KEYS.cycleSubtitle = [403, 404, 405, 406, 413, 457, 458];
 
-      /* SERIES navigation buttons (NEW) - ONLY inside the 4 series sections
-         (SERIES / BANGLADESHI SERIES / INDIAN SERIES / KOREAN SERIES):
+      /* SERIES navigation buttons - ONLY inside the series sections:
            - select a series card with:  number keys (1,2,3...)  or  the + / - buttons
            - open the selected series:  the OK button (D-pad center)  or the
              round > button (next track, right of STOP)
            - from inside a series back to the list: the round < button
              (prev track, left of STOP) or the TV BACK / RETURN button
-         The << / >> SECTION buttons (previous / next section) are NEVER touched by
-         this, so sections keep switching everywhere, also inside series sections.
-         If the round > / < buttons do nothing on your remote: open this page with
-         ?keys=1 , press the button, note the number shown on screen, and add it
-         to the lists below. */
-      // IMPORTANT: << (412) and >> (417) are NOT in these two lists, so the section
-      // buttons ALWAYS move sections (SERIES -> BANGLADESHI SERIES -> ...), also
-      // inside the series sections - exactly like before.
-      KEYS.seriesEnter = [425, 176];                  // round > (next track) -> opens the SELECTED series card in the series list. OK button opens it too.
-      KEYS.seriesBack = [424, 177, 456, 461, 10009];  // round < (prev track) / TV BACK -> from inside a series back to the series list
+         The STOP (413) button is NOT used here - it keeps its old job exactly
+         like before. The << (412) / >> (417) buttons are ALSO the round < /
+         round > buttons on the Sony KDL-43W660G remote - INSIDE the series
+         sections they do the series navigation above, OUTSIDE them they switch
+         sections (<< previous / >> next) exactly like before. */
+      // IMPORTANT: << (412) / >> (417) are ALSO the round < / round > buttons
+      // around STOP on the Sony KDL-43W660G (VEWD browser, W3C codes, tested with
+      // ?keys=1: round < = 412, round > = 417). They ARE in these lists
+      // now, but the series checks run FIRST in the key handler - so INSIDE the
+      // series sections these buttons do series navigation (see below), and
+      // OUTSIDE them 412 / 417 keep switching sections (<< previous / >> next)
+      // exactly like before.
+      KEYS.seriesEnter = [425, 176, 417, 457, 458, 462, 402];                 // round > (next track, RIGHT of STOP) -> opens the SELECTED series card in the series list. OK button opens it too.
+      KEYS.seriesBack = [424, 177, 412, 456, 461, 10009];  // round < (prev track, LEFT of STOP) / TV BACK -> from inside a series back to the series list
       var KEY_NAMES = {     // same buttons, by name (used by browsers that report names)
         toggleMax: ["ClosedCaptionToggle", "ClosedCaption", "Subtitle", "Captions"],
         catPrev: ["MediaRewind"],
@@ -340,8 +343,8 @@
         play: ["MediaPlay"],
         seekBack: ["MediaTrackPrevious"],
         seekFwd: ["MediaTrackNext"],
-        seriesEnter: ["MediaTrackNext", "MediaSelect", "Guide"],
-        seriesBack: ["MediaTrackPrevious", "Back", "BrowserBack"]
+        seriesEnter: ["MediaTrackNext", "MediaFastForward", "MediaSelect", "Guide"],
+        seriesBack: ["MediaTrackPrevious", "MediaRewind", "Back", "BrowserBack"]
       };
       var SHOW_KEYS = /[?&]keys=1/.test(window.location.search);
 
@@ -363,7 +366,7 @@
       // A section also becomes a series section AUTOMATICALLY when its items have
       // series="..." in the playlist - so you can add new series sections in the
       // Gist later without editing this file. ('All' never shows series cards.)
-      var SERIES_CATS = ["series", "bangladeshi series", "indian series", "korean series"];
+      var SERIES_CATS = ["bangladeshi movies","series", "bangladeshi series", "indian series", "korean series"];
 
       // NEW: how many movie cards sit side by side in ONE row inside the movie sections:
       //   1 = one long full-width card per row (posters big and readable - default now)
@@ -1961,15 +1964,19 @@
         // CC button: maximize / minimize from any state (no cursor needed)
         if (keyMatches(key, e, "toggleMax")) { e.preventDefault(); if (!e.repeat) { toggleMaximizeMode(); } return; }
 
-        // NEW: SERIES navigation. The << (412) / >> (417) SECTION buttons are NOT in
-        // the seriesEnter / seriesBack lists, so sections (SERIES -> BANGLADESHI
-        // SERIES -> ...) switch exactly like before in EVERY state - also while a
-        // series section or one series is open. Only these buttons change inside the
-        // 4 series sections:
+        // SERIES navigation. The round < (412) / round > (417) buttons
+        // ARE in the seriesEnter / seriesBack lists - the Sony KDL-43W660G VEWD
+        // browser sends these W3C codes for the 2 round buttons around STOP
+        // (tested with ?keys=1). The STOP button (413) is NOT in the lists - it
+        // keeps its old job exactly like before. These checks run BEFORE the
+        // << >> section checks below, so INSIDE the series sections the round
+        // buttons do series navigation, and OUTSIDE them 412 / 417 keep switching
+        // sections (<< previous / >> next) exactly like before:
         //   series list      ->  round > button (next track) opens the SELECTED series card
         //                       (the OK button opens it too - that is the main way)
-        //   inside a series ->  round < button (prev track) / TV BACK goes back to the list,
-        //                       round > button keeps its 5-second-forward seek job
+        //   inside a series ->  round < button (prev track) / TV BACK goes back
+        //                       to the list, round > button keeps its
+        //                       5-second-forward seek job
         if (catIsSeries && !currentSeries && keyMatches(key, e, "seriesEnter")) {
           e.preventDefault();
           if (!e.repeat) { enterFocusedSeries(); }
@@ -2097,4 +2104,3 @@
     </script>
   </body>
 </html>
-?keys=1
