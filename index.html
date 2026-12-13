@@ -89,11 +89,16 @@
       .item-card.active-item span { color: #000000 !important; font-weight: 600 !important; }
       .item-card.active-item img { -webkit-filter: brightness(0); filter: brightness(0); }
 
-      /* --- NEW: HORIZONTAL MOVIE CARDS (poster left 1/3, name right 2/3, duration badge) ---
-         TWO cards per row now (before it was three). To get ONE long card per row
-         instead, set  MOVIE_COLUMNS = 1  in the code below (search for MOVIE_COLUMNS). */
+      /* --- HORIZONTAL MOVIE CARDS (poster left, name right, duration badge) ---
+         MOVIE_COLUMNS (code below) decides the cards per row: 1 = ONE long
+         full-width card per row (default now, sizes rebalanced below),
+         2 = two smaller cards per row. */
       .item-card.h-card { flex-direction: row; align-items: stretch; justify-content: flex-start; height: 150px; padding: 8px; width: calc(50% - 12px); }
-      .asset-grid.hcols-1 .item-card.h-card { width: calc(100% - 12px); }
+      .asset-grid.hcols-1 .item-card.h-card { width: calc(100% - 12px); height: 170px; padding: 10px; }
+      /* NEW: MOVIE_COLUMNS = 1 - sizes rebalanced for the full-width card */
+      .asset-grid.hcols-1 .item-card.h-card .h-thumb { width: 26%; min-width: 26%; }
+      .asset-grid.hcols-1 .item-card.h-card .h-name { font-size: 22px; line-height: 1.3; max-height: 130px; }
+      .asset-grid.hcols-1 .item-card.h-card .dur-badge { font-size: 14px; padding: 2px 8px; }
 
       /* --- NEW: SERIES SUB-SECTION CARD - ONE long full-width card per series
          (like a YouTube playlist row): big picture on the left, series name +
@@ -266,7 +271,7 @@
       var HLS_LIB_URL = "https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js";
       var cacheBuster = new Date().getTime();
       // NOTE: the old commit hash is removed from this link, so the website always reads the NEWEST version of the Gist.
-      var dataSourceUrl = "https://gist.githubusercontent.com/ayonpaulofficial-bit/0634edaf19b269aba5bf62523cc19e15/raw/eb3f582152ba987cd0396135430a0edd639d2f0c/sdyt.m3u?cb=" + cacheBuster;
+      var dataSourceUrl = "https://gist.githubusercontent.com/ayonpaulofficial-bit/0634edaf19b269aba5bf62523cc19e15/raw/14adc0f5cc0f226e59ddbe95be95ec824c8f2e43/sdyt.m3u?cb=" + cacheBuster;
       var CACHE_KEY = "amsprm_playlist_v1";
       var LOAD_TIMEOUT = 20000;   // live channel must start within 20s, otherwise retry
       var LOAD_TIMEOUT_FILE = 35000; // video files / Drive may need longer to start
@@ -310,21 +315,23 @@
            458 = Settings / Action menu button */
       KEYS.cycleSubtitle = [403, 404, 405, 406, 413, 457, 458];
 
-      /* SERIES navigation buttons (NEW) - they ONLY work inside the series sections
+      /* SERIES navigation buttons (NEW) - ONLY inside the 4 series sections
          (SERIES / BANGLADESHI SERIES / INDIAN SERIES / KOREAN SERIES):
-           - seriesEnter = the ROUND-ARROW button on the RIGHT of the STOP button
-               ( the > with the dot, like NEXT TRACK )
-               -> opens the series card that is SELECTED right now (by number key or
-                  D-pad) and shows only that series' videos
-           - seriesBack  = the ROUND-ARROW button on the LEFT of the STOP button
-               ( the < with the dot, like PREVIOUS TRACK )
-               -> from inside a series: goes back to the series list
-         Inside the series sections these two buttons beat their other job
-         (5-second seek). Everywhere else they keep the seek job as before.
-         If a button does nothing on your remote: open this page with  ?keys=1 ,
-         press the button, note the number shown on screen, and add it to the list. */
-      KEYS.seriesEnter = [425, 176, 417, 457, 458, 462, 402];   // > button -> enter the SELECTED series (417 = >> code - the round > button beside STOP sends it too)
-      KEYS.seriesBack = [424, 177, 412, 413, 456, 461, 10009];  // < button / TV BACK -> back to the list (412 = << code - the round < button beside STOP sends it too)
+           - select a series card with:  number keys (1,2,3...)  or  the + / - buttons
+           - open the selected series:  the OK button (D-pad center)  or the
+             round > button (next track, right of STOP)
+           - from inside a series back to the list: the round < button
+             (prev track, left of STOP) or the TV BACK / RETURN button
+         The << / >> SECTION buttons (previous / next section) are NEVER touched by
+         this, so sections keep switching everywhere, also inside series sections.
+         If the round > / < buttons do nothing on your remote: open this page with
+         ?keys=1 , press the button, note the number shown on screen, and add it
+         to the lists below. */
+      // IMPORTANT: << (412) and >> (417) are NOT in these two lists, so the section
+      // buttons ALWAYS move sections (SERIES -> BANGLADESHI SERIES -> ...), also
+      // inside the series sections - exactly like before.
+      KEYS.seriesEnter = [425, 176];                  // round > (next track) -> opens the SELECTED series card in the series list. OK button opens it too.
+      KEYS.seriesBack = [424, 177, 456, 461, 10009];  // round < (prev track) / TV BACK -> from inside a series back to the series list
       var KEY_NAMES = {     // same buttons, by name (used by browsers that report names)
         toggleMax: ["ClosedCaptionToggle", "ClosedCaption", "Subtitle", "Captions"],
         catPrev: ["MediaRewind"],
@@ -333,8 +340,8 @@
         play: ["MediaPlay"],
         seekBack: ["MediaTrackPrevious"],
         seekFwd: ["MediaTrackNext"],
-        seriesEnter: ["MediaTrackNext", "MediaFastForward", "MediaSelect", "Guide"],
-        seriesBack: ["MediaTrackPrevious", "MediaRewind", "Back", "BrowserBack"]
+        seriesEnter: ["MediaTrackNext", "MediaSelect", "Guide"],
+        seriesBack: ["MediaTrackPrevious", "Back", "BrowserBack"]
       };
       var SHOW_KEYS = /[?&]keys=1/.test(window.location.search);
 
@@ -359,10 +366,9 @@
       var SERIES_CATS = ["series", "bangladeshi series", "indian series", "korean series"];
 
       // NEW: how many movie cards sit side by side in ONE row inside the movie sections:
-      //   2 = two cards per row (normal now)
-      //   1 = one long card that fills the whole row (use this if the posters still
-      //       look too small with two per row)
-      var MOVIE_COLUMNS = 2;
+      //   1 = one long full-width card per row (posters big and readable - default now)
+      //   2 = two cards per row (put 2 here to go back to the smaller cards)
+      var MOVIE_COLUMNS = 1;
 
       // NEW: pictures for the series sub-section cards (the long full-width cards).
       // The name on the left must be EXACTLY the same as series="..." in the playlist.
@@ -1955,15 +1961,15 @@
         // CC button: maximize / minimize from any state (no cursor needed)
         if (keyMatches(key, e, "toggleMax")) { e.preventDefault(); if (!e.repeat) { toggleMaximizeMode(); } return; }
 
-        // NEW: SERIES navigation - MUST be checked BEFORE the << / >> section buttons
-        // below, because on the Sony remote the ROUND-ARROW buttons beside the STOP
-        // button send the SAME codes as << (412) and >> (417). Inside the 4 series
-        // sections those two buttons get their series job instead:
-        //   series list      ->  >> (the round > button, right of STOP) opens the SELECTED series card
-        //   inside a series ->  << (the round < button, left of STOP) goes back to the series list,
-        //                       >> keeps its 5-second-forward seek job
-        // Everywhere else (movies, live channels, All ...) << / >> keep their
-        // previous / next section job exactly as before.
+        // NEW: SERIES navigation. The << (412) / >> (417) SECTION buttons are NOT in
+        // the seriesEnter / seriesBack lists, so sections (SERIES -> BANGLADESHI
+        // SERIES -> ...) switch exactly like before in EVERY state - also while a
+        // series section or one series is open. Only these buttons change inside the
+        // 4 series sections:
+        //   series list      ->  round > button (next track) opens the SELECTED series card
+        //                       (the OK button opens it too - that is the main way)
+        //   inside a series ->  round < button (prev track) / TV BACK goes back to the list,
+        //                       round > button keeps its 5-second-forward seek job
         if (catIsSeries && !currentSeries && keyMatches(key, e, "seriesEnter")) {
           e.preventDefault();
           if (!e.repeat) { enterFocusedSeries(); }
@@ -2091,3 +2097,4 @@
     </script>
   </body>
 </html>
+?keys=1
