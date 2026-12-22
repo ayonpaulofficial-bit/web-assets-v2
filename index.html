@@ -185,9 +185,6 @@
 
         <div class="category-container" id="categoryContainer">
             <button class="cat-btn active" onclick="switchCategory('All', this)">All</button>
-            <button class="cat-btn" onclick="switchCategory('Bangla', this)">Bangla</button>
-            <button class="cat-btn" onclick="switchCategory('Sports', this)">Sports</button>
-            <button class="cat-btn" onclick="switchCategory('Geography', this)">Geography</button>
             <button class="cat-btn" onclick="switchCategory('Cartoon', this)">Cartoon</button>
             <button class="cat-btn" onclick="switchCategory('Cartoon Movies', this)">Cartoon Movies</button>
             <button class="cat-btn" onclick="switchCategory('The Tom & Jerry Show', this)">The Tom & Jerry Show</button>
@@ -198,10 +195,7 @@
             <button class="cat-btn" onclick="switchCategory('TOM & JERRY MOVIES', this)">TOM & JERRY MOVIES</button>
             <button class="cat-btn" onclick="switchCategory('MR Bean Movies', this)">MR Bean Movies</button>
             <button class="cat-btn" onclick="switchCategory('Mr Bean Cartoon', this)">Mr Bean Cartoon</button>
-            <button class="cat-btn" onclick="switchCategory('Spiritual', this)">Spiritual</button>
-            <button class="cat-btn" onclick="switchCategory('Bangla News', this)">Bangla News</button>
-            <button class="cat-btn" onclick="switchCategory('International News', this)">International News</button>
-            <button class="cat-btn" onclick="switchCategory('Movies', this)">Movies</button>
+            <button class="cat-btn" onclick="switchCategory('SPIRITUAL MOVIES', this)">SPIRITUAL MOVIES</button>
             <button class="cat-btn" onclick="switchCategory('FILMS', this)">FILMS</button>
             <button class="cat-btn" onclick="switchCategory('SCI FI MOVIES', this)">SCI FI MOVIES</button>
             <button class="cat-btn" onclick="switchCategory('SPACE MOVIES', this)">SPACE MOVIES</button>
@@ -227,10 +221,41 @@
             <button class="cat-btn" onclick="switchCategory('VIETNAMESE MOVIES', this)">VIETNAMESE MOVIES</button>
             <button class="cat-btn" onclick="switchCategory('SERIES', this)">SERIES</button>
             <button class="cat-btn" onclick="switchCategory('BANGLADESHI SERIES', this)">BANGLADESHI SERIES</button>
+            <button class="cat-btn" onclick="switchCategory('INDIAN BANGLA SERIES', this)">INDIAN BANGLA SERIES</button>
             <button class="cat-btn" onclick="switchCategory('INDIAN SERIES', this)">INDIAN SERIES</button>
             <button class="cat-btn" onclick="switchCategory('KOREAN SERIES', this)">KOREAN SERIES</button>
-            <button class="cat-btn" onclick="switchCategory('Indian', this)">Indian</button>
-            <button class="cat-btn" onclick="switchCategory('Others', this)">Others</button>
+            <button class="cat-btn" onclick="switchCategory('AMERICAN SERIES', this)">AMERICAN SERIES</button>
+            <button class="cat-btn" onclick="switchCategory('CHINESE SERIES', this)">CHINESE SERIES</button>
+            <button class="cat-btn" onclick="switchCategory('JAPANESE SERIES', this)">JAPANESE SERIES</button>
+            <button class="cat-btn" onclick="switchCategory('BRITISH SERIES', this)">BRITISH SERIES</button>
+            <button class="cat-btn" onclick="switchCategory('NORWEGIAN SERIES', this)">NORWEGIAN SERIES</button>
+            <button class="cat-btn" onclick="switchCategory('RUSSIAN SERIES', this)">RUSSIAN SERIES</button>
+            <button class="cat-btn" onclick="switchCategory('SWEDISH SERIES', this)">SWEDISH SERIES</button>
+            <button class="cat-btn" onclick="switchCategory('SPANISH SERIES', this)">SPANISH SERIES</button>
+            <button class="cat-btn" onclick="switchCategory('AUSTRALIAN SERIES', this)">AUSTRALIAN SERIES</button>
+            <button class="cat-btn" onclick="switchCategory('GERMAN SERIES', this)">GERMAN SERIES</button>
+            <button class="cat-btn" onclick="switchCategory('CANADIAN SERIES', this)">CANADIAN SERIES</button>
+            <button class="cat-btn" onclick="switchCategory('FRENCH SERIES', this)">FRENCH SERIES</button>
+            <button class="cat-btn" onclick="switchCategory('DUTCH SERIES', this)">DUTCH SERIES</button>
+            <button class="cat-btn" onclick="switchCategory('BRAZILIAN SERIES', this)">BRAZILIAN SERIES</button>
+            <button class="cat-btn" onclick="switchCategory('TURKISH SERIES', this)">TURKISH SERIES</button>
+            <button class="cat-btn" onclick="switchCategory('BELGIAN SERIES', this)">BELGIAN SERIES</button>
+            <button class="cat-btn" onclick="switchCategory('ARABIC SERIES', this)">ARABIC SERIES</button>
+            <button class="cat-btn" onclick="switchCategory('DANISH SERIES', this)">DANISH SERIES</button>
+            <button class="cat-btn" onclick="switchCategory('THAI SERIES', this)">THAI SERIES</button>
+            <button class="cat-btn" onclick="switchCategory('MEXICAN SERIES', this)">MEXICAN SERIES</button>
+            <button class="cat-btn" onclick="switchCategory('FINNISH SERIES', this)">FINNISH SERIES</button>
+            <button class="cat-btn" onclick="switchCategory('ITALIAN SERIES', this)">ITALIAN SERIES</button>
+            <button class="cat-btn" onclick="switchCategory('ARGENTINE SERIES', this)">ARGENTINE SERIES</button>
+            <button class="cat-btn" onclick="switchCategory('POLISH SERIES', this)">POLISH SERIES</button>
+            <button class="cat-btn" onclick="switchCategory('NEW ZEALAND SERIES', this)">NEW ZEALAND SERIES</button>
+            <button class="cat-btn" onclick="switchCategory('FILIPINO SERIES', this)">FILIPINO SERIES</button>
+            <button class="cat-btn" onclick="switchCategory('SOUTH AFRICAN SERIES', this)">SOUTH AFRICAN SERIES</button>
+            <button class="cat-btn" onclick="switchCategory('CZECH SERIES', this)">CZECH SERIES</button>
+            <button class="cat-btn" onclick="switchCategory('IRISH SERIES', this)">IRISH SERIES</button>
+            <button class="cat-btn" onclick="switchCategory('COLOMBIAN SERIES', this)">COLOMBIAN SERIES</button>
+            <button class="cat-btn" onclick="switchCategory('PORTUGUESE SERIES', this)">PORTUGUESE SERIES</button>
+            <button class="cat-btn" onclick="switchCategory('OTHER SERIES', this)">OTHER SERIES</button>
         </div>
 
         <div class="cat-nav-row">
@@ -270,8 +295,13 @@
       // ---------- CONFIG ----------
       var HLS_LIB_URL = "https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js";
       var cacheBuster = new Date().getTime();
-      // NOTE: the old commit hash is removed from this link, so the website always reads the NEWEST version of the Gist.
-      var dataSourceUrl = "https://gist.githubusercontent.com/ayonpaulofficial-bit/0634edaf19b269aba5bf62523cc19e15/raw/0ca2104b57306bad87fa02527340fc85c4a0df0d/sdyt.m3u?cb=" + cacheBuster;
+      // NOTE: the commit hashes are removed from these links, so the website always reads the NEWEST version of each Gist.
+      // The playlist now comes from TWO Gists - both are downloaded at the SAME TIME
+      // and joined into ONE list (Gist 1 channels first, then Gist 2 channels).
+      var dataSourceUrls = [
+        "https://gist.githubusercontent.com/ayonpaulofficial-bit/52925b7545991dbe9aa7d2061b5e26ce/raw/sdyt1.m3u?cb=" + cacheBuster,
+        "https://gist.githubusercontent.com/ayonpaulofficial-bit/d6aa48ac8773c4396a5384e44de25344/raw/sdyt2.m3u?cb=" + cacheBuster
+      ];
       var CACHE_KEY = "amsprm_playlist_v1";
       var LOAD_TIMEOUT = 20000;   // live channel must start within 20s, otherwise retry
       var LOAD_TIMEOUT_FILE = 35000; // video files / Drive may need longer to start
@@ -349,22 +379,35 @@
       // Sections that use the NEW horizontal card: movie poster on the LEFT 1/3,
       // movie name on the RIGHT 2/3, and a duration badge on the poster.
       // Add or remove section names here (lowercase). 'All' always keeps the old cards.
-      var HORIZONTAL_CATS = [
-        "cartoon movies","the tom & jerry show","tom and jerry tales (2006–2008)","films","tom and jerry in new york (2021)","tom & jerry singapore (2023)","tom & jerry (1940-1993)","tom & jerry movies","mr bean movies", "sci fi movies", "space movies", "time travel movies", "ai & robot movies",
-        "survival movies", "action movies", "adventure movies", "comedy movies",
-        "mystery & thriller movies", "historical movies", "horror movies",
-        "indian bangla movies", "bangladeshi movies", "malayalam movies", "tamil movies",
-        "telugu movies", "hindi movies", "korean movies", "chinese movies",
-        "japanese movies", "thai movies", "vietnamese movies",
-        "series", "bangladeshi series", "indian series", "korean series"
-      ];
+var HORIZONTAL_CATS = [
+    "cartoon movies", "the tom & jerry show", "tom and jerry tales (2006–2008)", "films",
+    "tom and jerry in new york (2021)", "tom & jerry singapore (2023)", "tom & jerry (1940-1993)",
+    "tom & jerry movies", "mr bean movies", "spiritual movies",
+
+    "sci fi movies", "space movies", "time travel movies", "ai & robot movies",
+    "survival movies", "action movies", "adventure movies", "comedy movies",
+    "mystery & thriller movies", "historical movies", "horror movies",
+
+    "indian bangla movies", "bangladeshi movies", "malayalam movies", "tamil movies",
+    "telugu movies", "hindi movies", "korean movies", "chinese movies",
+    "japanese movies", "thai movies", "vietnamese movies",
+
+    "series", "bangladeshi series", "indian bangla series", "indian series",
+    "korean series", "spanish series", "australian series", "german series",
+    "canadian series", "japanese series", "french series", "dutch series",
+    "brazilian series", "turkish series", "belgian series", "arabic series",
+    "danish series", "thai series", "mexican series", "finnish series",
+    "italian series", "argentine series", "polish series", "new zealand series",
+    "filipino series", "south african series", "czech series", "irish series",
+    "colombian series", "portuguese series", "other series"
+];
 
       // Sections that behave like a series list (one card per series, like a playlist).
       // A section also becomes a series section AUTOMATICALLY when its items have
       // series="..." in the playlist - so you can add new series sections in the
-      // Gist later without editing this file. ('All' never shows series cards.)
-      var SERIES_CATS = ["bangladeshi movies","series", "bangladeshi series", "indian series", "korean series"];
-
+      // Gist later without editing this file. ('All' never shows series cards.)      
+      var SERIES_CATS = ["bangladeshi movies", "series", "bangladeshi series", "indian bangla series", "indian series", "korean series", "spanish series", "australian series", "german series", "canadian series", "japanese series", "french series", "dutch series", "brazilian series", "turkish series", "belgian series", "arabic series", "danish series", "thai series", "mexican series", "finnish series", "italian series", "argentine series", "polish series", "new zealand series", "filipino series", "south african series", "czech series", "irish series", "colombian series", "portuguese series", "other series"
+];
       // NEW: how many movie cards sit side by side in ONE row inside the movie sections:
       //   1 = one long full-width card per row (posters big and readable - default now)
       //   2 = two cards per row (put 2 here to go back to the smaller cards)
@@ -716,12 +759,21 @@
       }
 
       function loadPlaylist(attempt) {
-        var xhr = new XMLHttpRequest();
-        var finished = false;
-        function fail() {
-          if (finished) return;
-          finished = true;
-          if (attempt < 3) {
+        // Download BOTH Gists at the same time, then join them into ONE playlist
+        // (exactly like the old single Gist - same retry, same offline cache).
+        var results = new Array(dataSourceUrls.length);
+        var waiting = dataSourceUrls.length;
+        function allDone() {
+          var texts = [];
+          for (var i = 0; i < results.length; i++) { if (results[i]) { texts.push(results[i]); } }
+          if (texts.length) {
+            var merged = texts.join("\n");
+            if (applyPlaylist(merged, bootedFromCache)) {
+              try { window.localStorage.setItem(CACHE_KEY, merged); } catch (e) {}
+            } else {
+              showStatus("The channel list is empty");
+            }
+          } else if (attempt < 3) {
             showStatus("Loading channel list... (retry " + (attempt + 1) + ")");
             setTimeout(function() { loadPlaylist(attempt + 1); }, 2000);
           } else {
@@ -734,24 +786,23 @@
             }
           }
         }
-        try {
-          xhr.open("GET", dataSourceUrl, true);
-          xhr.timeout = 15000;
-          xhr.onload = function() {
-            if (finished) return;
-            if ((xhr.status === 200 || xhr.status === 0) && xhr.responseText) {
-              finished = true;
-              if (applyPlaylist(xhr.responseText, bootedFromCache)) {
-                try { window.localStorage.setItem(CACHE_KEY, xhr.responseText); } catch (e) {}
-              } else {
-                showStatus("The channel list is empty");
-              }
-            } else { fail(); }
-          };
-          xhr.onerror = fail;
-          xhr.ontimeout = fail;
-          xhr.send();
-        } catch (e) { fail(); }
+        for (var u = 0; u < dataSourceUrls.length; u++) {
+          (function(url, slot) {
+            var xhr = new XMLHttpRequest();
+            try {
+              xhr.open("GET", url, true);
+              xhr.timeout = 15000;
+              xhr.onload = function() {
+                if ((xhr.status === 200 || xhr.status === 0) && xhr.responseText) { results[slot] = xhr.responseText; }
+                waiting--;
+                if (waiting === 0) { allDone(); }
+              };
+              xhr.onerror = function() { waiting--; if (waiting === 0) { allDone(); } };
+              xhr.ontimeout = function() { waiting--; if (waiting === 0) { allDone(); } };
+              xhr.send();
+            } catch (e) { waiting--; if (waiting === 0) { allDone(); } }
+          })(dataSourceUrls[u], u);
+        }
       }
 
       // hls.js is loaded in the background so the page appears instantly,
