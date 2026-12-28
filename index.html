@@ -184,7 +184,7 @@
         </div>
 
         <div class="category-container" id="categoryContainer">
-            <button class="cat-btn" onclick="switchCategory('Cartoon', this)">Cartoon</button>
+            <button class="cat-btn active" onclick="switchCategory('Cartoon', this)">Cartoon</button>
             <button class="cat-btn" onclick="switchCategory('Cartoon Movies', this)">Cartoon Movies</button>
             <button class="cat-btn" onclick="switchCategory('The Tom & Jerry Show', this)">The Tom & Jerry Show</button>
             <button class="cat-btn" onclick="switchCategory('Tom and Jerry Tales (2006–2008)', this)">Tom and Jerry Tales (2006–2008)</button>
@@ -514,7 +514,7 @@ var HORIZONTAL_CATS = [
       var currentCatIndex = 0;
 
       // NEW: series browsing state
-      var currentCatName = 'Bangla';   // name of the section that is open now
+      var currentCatName = 'Cartoon';   // name of the section that is open now
       var currentSeries = null;    // series="..." value that is open now (null = list / normal section)
       var catIsSeries = false;     // true when the open section shows series cards
       var gridItems = [];          // what the grid shows: {kind:"item", item} or {kind:"series", ...}
@@ -728,7 +728,7 @@ var HORIZONTAL_CATS = [
         masterItems = items;
         hideStatus();
         if (!silent) {
-          switchCategory('Bangla', document.querySelector('.cat-btn.active'));
+          switchCategory('Cartoon', document.querySelector('.cat-btn.active'));
         } else if (text !== previous) {
           refreshCurrentView();   // the Gist really changed -> quietly rebuild the OPEN view
         }
